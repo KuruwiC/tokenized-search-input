@@ -372,3 +372,16 @@ describe('a suggestion list under an input whose box changes', () => {
     await waitForFrames(() => expect(gap()).toBeCloseTo(before, 0));
   });
 });
+
+describe('the gap between a floating part and its anchor', () => {
+  it('takes --tsi-popover-offset in any CSS length', async () => {
+    const m = await mount('', { '--tsi-popover-offset': '0.5rem' });
+    const list = await openSuggestions(m);
+
+    await waitForFrames(() =>
+      expect(
+        list.getBoundingClientRect().top - m.container.getBoundingClientRect().bottom
+      ).toBeCloseTo(8, 0)
+    );
+  });
+});

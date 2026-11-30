@@ -942,7 +942,7 @@ Each part carries attributes and variables to style against:
 | `data-popover-layer` | the container and every floating part | `top-layer` or `inline` |
 | `data-placement` | every floating part | `bottom` or `top`: the side of its anchor it opened on |
 | `--tsi-popover-available-width`, `--tsi-popover-available-height` | every floating part, set by the component | the room between the part's anchor and the edge of its boundary, less 8px |
-| `--tsi-popover-offset` | read from the part | the gap between the part and its anchor; 4px when unset |
+| `--tsi-popover-offset` | read from the part | the gap between the part and its anchor; 4px when unset. Any CSS length (`0.5rem`, `calc(...)`) where `@property` is supported (Chrome and Edge 85, Firefox 128, Safari 16.4); elsewhere only a value in `px` counts, and others give the 4px default |
 | `--tsi-suggestion-max-height` | read by the suggestion list | its tallest height before it scrolls, further limited by the available height |
 | `--tsi-dropdown-max-height` | read by the token dropdowns | as above, for the operator and field dropdowns |
 

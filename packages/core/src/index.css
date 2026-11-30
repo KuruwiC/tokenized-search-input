@@ -13,6 +13,14 @@
   }
 }
 
+/* The gap between a floating part and its anchor. Registered as a length so that the
+   placement script reads it in pixels whatever unit it is set in. */
+@property --tsi-popover-offset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 4px;
+}
+
 /* ============================================
    Design Tokens (CSS Custom Properties)
    Must be outside @layer to be accessible everywhere.

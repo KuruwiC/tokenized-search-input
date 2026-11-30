@@ -44,11 +44,17 @@ function enterLayer(floating: HTMLElement, layer: PopoverLayer): () => void {
   };
 }
 
+/** A whole pixel length, as the stylesheet's registration of the offset resolves it. */
+const PIXELS = /^(-?\d*\.?\d+(?:e[+-]?\d+)?)px$/;
+
+/**
+ * The stylesheet registers `--tsi-popover-offset` as a `<length>`, so it computes to pixels
+ * whatever unit it was set in. Where that registration is unsupported only a pixel value counts.
+ */
 function offsetOf(floating: HTMLElement): number {
-  const value = Number.parseFloat(
-    getComputedStyle(floating).getPropertyValue('--tsi-popover-offset')
-  );
-  return Number.isFinite(value) ? value : DEFAULT_OFFSET;
+  const value = getComputedStyle(floating).getPropertyValue('--tsi-popover-offset').trim();
+  const pixels = PIXELS.exec(value)?.[1];
+  return pixels === undefined ? DEFAULT_OFFSET : Number(pixels);
 }
 
 /**
