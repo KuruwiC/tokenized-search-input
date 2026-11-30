@@ -20,9 +20,6 @@ const EDGE_PADDING = 8;
 /** The gap between a floating part and its anchor when `--tsi-popover-offset` is unset. */
 const DEFAULT_OFFSET = 4;
 
-const supportsPopover =
-  typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
-
 /** The focused element if it is inside `element`, else null. */
 function focusWithin(element: HTMLElement): HTMLElement | null {
   const focused = element.ownerDocument.activeElement;
@@ -37,7 +34,8 @@ function focusWithin(element: HTMLElement): HTMLElement | null {
  */
 function enterLayer(floating: HTMLElement, layer: PopoverLayer): () => void {
   floating.setAttribute(POPOVER_LAYER_ATTRIBUTE, layer);
-  if (layer === 'inline' || !supportsPopover) return () => {};
+  // Without the Popover API a top-layer part stays fixed to the viewport where it is
+  if (layer === 'inline' || !('showPopover' in floating)) return () => {};
   floating.setAttribute('popover', 'manual');
   floating.showPopover();
   return () => {
@@ -53,28 +51,65 @@ function offsetOf(floating: HTMLElement): number {
   return Number.isFinite(value) ? value : DEFAULT_OFFSET;
 }
 
-function place(reference: ReferenceElement, floating: HTMLElement, layer: PopoverLayer): void {
+/**
+ * Keeps a connected floating element placed against `reference` in `layer` until the
+ * returned stop is called. Each placement writes only while it is the latest one and the
+ * session has not stopped, so a measurement that settles late never overwrites a newer one.
+ */
+function startPlacement(
+  reference: ReferenceElement,
+  floating: HTMLElement,
+  layer: PopoverLayer
+): { update: () => void; stop: () => void } {
   const strategy = layer === 'top-layer' ? 'fixed' : 'absolute';
-  void computePosition(reference, floating, {
-    strategy,
-    placement: 'bottom-start',
-    middleware: [
-      offset(offsetOf(floating)),
-      flip({ padding: EDGE_PADDING, fallbackStrategy: 'bestFit' }),
-      shift({ padding: EDGE_PADDING }),
-      size({
-        padding: EDGE_PADDING,
-        apply({ availableWidth, availableHeight, elements }) {
-          const { style } = elements.floating;
-          style.setProperty('--tsi-popover-available-width', `${Math.max(0, availableWidth)}px`);
-          style.setProperty('--tsi-popover-available-height', `${Math.max(0, availableHeight)}px`);
-        },
-      }),
-    ],
-  }).then(({ x, y, placement }) => {
-    Object.assign(floating.style, { position: strategy, left: `${x}px`, top: `${y}px` });
-    floating.dataset.placement = placement.split('-')[0];
-  });
+  // Measured in the layout it is placed in: an inline part must already be out of the flow
+  Object.assign(floating.style, { position: strategy, left: '0px', top: '0px' });
+  let stopped = false;
+  let latest = 0;
+
+  const update = () => {
+    const generation = ++latest;
+    const current = () => !stopped && generation === latest;
+    void computePosition(reference, floating, {
+      strategy,
+      placement: 'bottom-start',
+      middleware: [
+        offset(offsetOf(floating)),
+        flip({ padding: EDGE_PADDING, fallbackStrategy: 'bestFit' }),
+        shift({ padding: EDGE_PADDING }),
+        size({
+          padding: EDGE_PADDING,
+          apply({ availableWidth, availableHeight, elements }) {
+            if (!current()) return;
+            const { style } = elements.floating;
+            style.setProperty('--tsi-popover-available-width', `${Math.max(0, availableWidth)}px`);
+            style.setProperty(
+              '--tsi-popover-available-height',
+              `${Math.max(0, availableHeight)}px`
+            );
+          },
+        }),
+      ],
+    }).then(({ x, y, placement }) => {
+      if (!current()) return;
+      Object.assign(floating.style, { left: `${x}px`, top: `${y}px` });
+      floating.dataset.placement = placement.split('-')[0];
+    });
+  };
+
+  const stopUpdates = autoUpdate(reference, floating, update);
+  // autoUpdate follows the scrolling ancestors of the reference, not the reference itself,
+  // whose own content can scroll an anchor inside it: the editor of a single-line input
+  const context = reference instanceof Element ? reference : reference.contextElement;
+  context?.addEventListener('scroll', update, { passive: true });
+  return {
+    update,
+    stop: () => {
+      stopped = true;
+      context?.removeEventListener('scroll', update);
+      stopUpdates();
+    },
+  };
 }
 
 export interface FloatingPlacement {
@@ -103,13 +138,16 @@ export function useFloatingPlacement(
   const getReferenceRef = useRef(getReference);
   getReferenceRef.current = getReference;
   const updateRef = useRef<() => void>(() => {});
+  // Set while the commit that started a placement, which has just placed the part, runs
+  const startedRef = useRef(false);
   // The control in use inside the part when it leaves a layer for another one
   const handoverRef = useRef<HTMLElement | null>(null);
   const { layer } = useFloatingRoot();
 
   useIsomorphicLayoutEffect(() => {
     const reference = getReferenceRef.current();
-    if (!element || !reference) return;
+    // React can hand over an element that its latest commit has already removed
+    if (!element?.isConnected || !reference) return;
     const focused = handoverRef.current ?? focusWithin(element);
     handoverRef.current = null;
     const leave = enterLayer(element, layer);
@@ -117,16 +155,11 @@ export function useFloatingPlacement(
     if (focused?.isConnected && element.contains(focused) && focusWithin(element) !== focused) {
       focused.focus({ preventScroll: true });
     }
-    const update = () => place(reference, element, layer);
-    updateRef.current = update;
-    const stop = autoUpdate(reference, element, update);
-    // autoUpdate follows the scrolling ancestors of the reference, not the reference itself,
-    // whose own content can scroll an anchor inside it: the editor of a single-line input
-    const context = reference instanceof Element ? reference : reference.contextElement;
-    context?.addEventListener('scroll', update, { passive: true });
+    const placement = startPlacement(reference, element, layer);
+    updateRef.current = placement.update;
+    startedRef.current = true;
     return () => {
-      context?.removeEventListener('scroll', update);
-      stop();
+      placement.stop();
       handoverRef.current = focusWithin(element);
       leave();
       updateRef.current = () => {};
@@ -136,6 +169,10 @@ export function useFloatingPlacement(
   // What the caller renders can move the reference or resize the element without either
   // being observed: a caret that moves as text is typed, a list that gains options.
   useIsomorphicLayoutEffect(() => {
+    if (startedRef.current) {
+      startedRef.current = false;
+      return;
+    }
     updateRef.current();
   });
 
