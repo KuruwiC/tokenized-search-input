@@ -118,6 +118,7 @@ describe('a floating part inside an ancestor that clips its overflow', () => {
     const m = await mount('', SHORT_CLIPPING_CARD);
     const list = await openSuggestions(m);
 
+    expect(list.matches(':popover-open')).toBe(true);
     expect(list.getBoundingClientRect().bottom).toBeGreaterThan(
       m.wrapper.getBoundingClientRect().bottom
     );
@@ -152,11 +153,21 @@ describe('a floating part inside an ancestor that clips its overflow', () => {
     expect(getComputedStyle(list).backgroundColor).not.toBe('rgb(255, 255, 255)');
   });
 
-  it('is clipped by the ancestor when the input is told to stay in its layout', async () => {
-    const m = await mount('', SHORT_CLIPPING_CARD, { popoverLayer: 'inline' });
+  it('fits the room inside the ancestor when the input is told to stay in its layout', async () => {
+    const m = await mount('', { overflow: 'hidden', height: '160px' }, { popoverLayer: 'inline' });
     const list = await openSuggestions(m);
+    const card = m.wrapper.getBoundingClientRect();
+    const first = list.querySelector<HTMLElement>('.tsi-suggestion-item');
+    if (!first) throw new Error('the list has no option');
 
+    expect(list.matches(':popover-open')).toBe(false);
+    expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.bottom + 0.5);
+    expect(hitTestable(first)).toBe(true);
     expect(hitTestable(lastOption(list))).toBe(false);
+
+    list.scrollTop = list.scrollHeight;
+
+    await waitForFrames(() => expect(hitTestable(lastOption(list))).toBe(true));
   });
 });
 
@@ -216,14 +227,18 @@ describe('a floating part with no room below the input', () => {
 describe('an expandOnFocus input', () => {
   it('opens the suggestion list under the expanded input', async () => {
     const m = await mount(
-      'status:is:a owner:is:b priority:is:c project:is:d',
+      'status:is:a owner:is:b priority:is:c project:is:d status:is:e owner:is:f',
       SHORT_CLIPPING_CARD,
       {
         expandOnFocus: true,
       }
     );
+    const collapsed = m.container.getBoundingClientRect().height;
     const list = await openSuggestions(m);
 
+    await waitForFrames(() =>
+      expect(m.container.getBoundingClientRect().height).toBeGreaterThan(collapsed)
+    );
     await waitForFrames(() =>
       expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         m.container.getBoundingClientRect().bottom
@@ -237,14 +252,16 @@ describe('an expandOnFocus input', () => {
 });
 
 describe('pointer and focus with the list over the page', () => {
-  it('selects an option pressed in the list and keeps the editor focused', async () => {
+  it('selects an option pressed in the list and moves focus into the new token', async () => {
     const m = await mount('', SHORT_CLIPPING_CARD);
     const list = await openSuggestions(m);
 
     await userEvent.click(lastOption(list));
 
     await waitForFrames(() => expect(JSON.stringify(m.editor.getJSON())).toContain('created'));
-    expect(m.container.contains(document.activeElement)).toBe(true);
+    const valueInput = m.container.querySelector('.tsi-token input[data-token-block="value"]');
+    expect(valueInput).not.toBeNull();
+    expect(document.activeElement).toBe(valueInput);
   });
 
   it('closes on a press outside the input', async () => {

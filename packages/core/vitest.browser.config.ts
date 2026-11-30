@@ -16,6 +16,7 @@ const crossEngineFiles = [
   'src/__tests__/browser/container-shape.test.tsx',
   'src/__tests__/browser/edit-input-width.test.tsx',
   'src/__tests__/browser/expand-height.test.tsx',
+  'src/__tests__/browser/floating-placement.test.tsx',
   'src/__tests__/browser/focus-indicator.test.tsx',
   'src/__tests__/browser/popover-shape.test.tsx',
   'src/__tests__/browser/single-line-scroll.test.tsx',

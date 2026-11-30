@@ -926,12 +926,16 @@ The primary colors mark what the user is choosing: `--tsi-primary-muted` and `--
 
 ### Floating parts
 
-The suggestion lists, the date and datetime pickers and the dropdowns of a token (operator, field) are floating parts, and all of them are placed the same way. Each opens below what it belongs to (the input for a suggestion list or picker, at the left of the text it completes; the trigger for a token dropdown), opens above it when there is less room below than it needs, shifts sideways to stay inside its boundary, and is limited to the room it has there. It follows its anchor while the page or any scrolling ancestor scrolls, the window resizes, and the input changes height (an `expandOnFocus` input that opens, tokens that wrap).
+The suggestion lists, the date and datetime pickers and the dropdowns of a token (operator, field) are floating parts, and all of them are placed the same way. Each opens below what it belongs to (the input for a suggestion list or picker, at the left of the text it completes; the trigger for a token dropdown), opens above it when there is less room below than it needs, shifts sideways to stay inside its boundary (it never jumps to the other side of its anchor), and is limited to the room it has there: its width and height are capped by that room, and a part bigger than its room scrolls. It follows its anchor while the page or any scrolling ancestor scrolls, the window resizes, and the box of the input changes (an `expandOnFocus` input that opens, tokens that wrap, padding set while it is open).
+
+The side is chosen again each time the part is placed, from the size it has then: a list whose content grows while it is open scrolls on the side it opened on rather than moving to a side with more room.
 
 `popoverLayer` chooses the boundary:
 
 - `'top-layer'` (default): the part is shown in the browser's [top layer](https://developer.mozilla.org/docs/Glossary/Top_layer) with the `popover` attribute and placed against the viewport. No ancestor clips it or traps it, including one with `overflow: hidden`, `overflow: auto`, `transform`, `filter` or `contain`, and it draws above the rest of the page whatever its stacking contexts, so `--tsi-z-dropdown` does not apply.
-- `'inline'`: the part stays in the layout of the input's container (`position: absolute`, stacked with `--tsi-z-dropdown`). Use it when the host is meant to clip the parts, such as a panel that should hide everything outside its bounds. It flips and shifts within the ancestors that clip it, and what still does not fit is clipped.
+- `'inline'`: the part stays in the layout of the input's container (`position: absolute`, stacked with `--tsi-z-dropdown`). Use it when the host is meant to clip the parts, such as a panel that should hide everything outside its bounds. The part is placed, flipped, shifted and sized within the ancestors that clip it, so it stays inside that boundary, scrolling when it is bigger than the room there. A host panel resized by CSS alone, with no render, scroll or window resize, keeps the previous room until the next of those.
+
+A top-layer part keeps following its anchor when a scrolling ancestor scrolls the anchor out of view; it does not close or hide.
 
 In both layers the part stays inside the `tsi-container` element in the DOM. It inherits the container's CSS variables and theme (`data-theme`, `.dark`, the `--tsi-*` variables you set on any ancestor), selectors scoped to the container or its ancestors keep matching it, and `classNames` apply as before.
 
@@ -939,7 +943,7 @@ Each part carries attributes and variables to style against:
 
 | Name | On | Meaning |
 | --- | --- | --- |
-| `data-popover-layer` | the container and every floating part | `top-layer` or `inline` |
+| `data-popover-layer` | the container and every floating part | `top-layer` or `inline`, for styles only: the component takes the layer from the prop |
 | `data-placement` | every floating part | `bottom` or `top`: the side of its anchor it opened on |
 | `--tsi-popover-available-width`, `--tsi-popover-available-height` | every floating part, set by the component | the room between the part's anchor and the edge of its boundary, less 8px |
 | `--tsi-popover-offset` | read from the part | the gap between the part and its anchor; 4px when unset. Any CSS length (`0.5rem`, `calc(...)`) where `@property` is supported (Chrome and Edge 85, Firefox 128, Safari 16.4); elsewhere only a value in `px` counts, and others give the 4px default |
@@ -954,6 +958,8 @@ Each part carries attributes and variables to style against:
 ```
 
 The top layer needs the Popover API (Chrome and Edge 114, Firefox 125, Safari 17). Where it is missing, `'top-layer'` parts fall back to `position: fixed` against the viewport, which escapes clipping by `overflow` but not an ancestor with `transform`, `filter` or `contain`.
+
+Changing `popoverLayer` moves an open part to the new layer at once; a control inside it that has focus keeps it.
 
 ### Dark Mode
 
