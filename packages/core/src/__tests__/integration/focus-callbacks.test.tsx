@@ -2,7 +2,7 @@
  * Integration tests for focus-related callbacks.
  * Tests onBlur, onFocus, and onClear callback behaviors.
  */
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,27 @@ afterEach(() => {
 
 describe('Focus Callbacks', () => {
   describe('onFocus', () => {
+    it('triggers onFocus of an input that takes focus from the suggestions of another input', async () => {
+      const onFocusB = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <TokenizedSearchInput fields={extendedFields} />
+          <TokenizedSearchInput fields={extendedFields} onFocus={onFocusB} />
+        </>
+      );
+      const [comboboxA, comboboxB] = screen.getAllByRole('combobox');
+      if (!comboboxA || !comboboxB) throw new Error('both inputs should render');
+      await user.click(comboboxA);
+      await screen.findByRole('listbox');
+      const suggestionOfA = document.querySelector('[data-suggestion-root]');
+      if (!suggestionOfA) throw new Error('the suggestions of the first input should be open');
+
+      fireEvent.focusIn(comboboxB, { relatedTarget: suggestionOfA });
+
+      expect(onFocusB).toHaveBeenCalledTimes(1);
+    });
+
     it('triggers onFocus with the current content when input receives focus', async () => {
       const onFocus = vi.fn();
       const user = userEvent.setup();

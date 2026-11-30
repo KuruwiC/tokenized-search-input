@@ -23,7 +23,7 @@ const FOCUSABLE = 'input, textarea, select, button, a[href], [tabindex], [conten
  * Wires focus entering and leaving the whole container (onFocus, onBlur and the
  * suggestion dismissal that goes with them) and dismisses suggestions on pointer
  * presses outside it. Whether focus entered or left is decided only by where it moves:
- * from or to an element outside the container and its suggestion overlay. A press in
+ * from or to an element outside the container, which holds its floating parts too. A press in
  * the overlay that does not land on a focusable control keeps focus where it is, so
  * focus does not fall back to the document there.
  */
