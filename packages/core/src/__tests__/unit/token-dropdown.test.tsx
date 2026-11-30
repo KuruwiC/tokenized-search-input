@@ -186,7 +186,7 @@ describe('useTokenDropdown', () => {
     const inList = document.createElement('button');
     list.appendChild(inList);
     document.body.appendChild(list);
-    (result.current.listRef as { current: HTMLDivElement | null }).current = list;
+    act(() => result.current.listRef(list));
     const outside = document.createElement('input');
     document.body.appendChild(outside);
 
@@ -198,53 +198,22 @@ describe('useTokenDropdown', () => {
   });
 });
 
-describe('useTokenDropdown placement', () => {
+describe('useTokenDropdown container', () => {
   afterEach(() => {
     document.body.replaceChildren();
   });
 
-  it('does not render again when the page scrolls without moving the trigger', () => {
+  it('renders the open list in the container of its trigger', () => {
     const container = document.createElement('div');
     container.className = 'tsi-container';
     const anchor = document.createElement('button');
     container.appendChild(anchor);
     document.body.appendChild(container);
-    const anchorRef = { current: anchor };
-    let renders = 0;
-    const { result } = renderHook(() => {
-      renders += 1;
-      return useTokenDropdown(anchorRef);
-    });
+    const { result } = renderHook(() => useTokenDropdown({ current: anchor }));
+
+    expect(result.current.container).toBeNull();
     act(() => result.current.open(0));
-    const rendersWhenOpen = renders;
 
-    act(() => {
-      window.dispatchEvent(new Event('scroll'));
-      window.dispatchEvent(new Event('resize'));
-    });
-
-    expect(result.current.placement).not.toBeNull();
-    expect(renders).toBe(rendersWhenOpen);
-  });
-
-  it('follows the trigger when it moves', () => {
-    const container = document.createElement('div');
-    container.className = 'tsi-container';
-    const anchor = document.createElement('button');
-    container.appendChild(anchor);
-    document.body.appendChild(container);
-    let top = 10;
-    anchor.getBoundingClientRect = () => new DOMRect(5, top, 20, 20);
-    const anchorRef = { current: anchor };
-    const { result } = renderHook(() => useTokenDropdown(anchorRef));
-    act(() => result.current.open(0));
-    expect(result.current.placement).toMatchObject({ top: 34, left: 5 });
-
-    top = 50;
-    act(() => {
-      window.dispatchEvent(new Event('scroll'));
-    });
-
-    expect(result.current.placement).toMatchObject({ top: 74, left: 5 });
+    expect(result.current.container).toBe(container);
   });
 });

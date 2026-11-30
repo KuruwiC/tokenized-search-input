@@ -643,6 +643,7 @@ export function PagedSearch() {
 | `classNames`        | `ClassNames` | -       | Custom classes for component parts (see below)                    |
 | `singleLine`        | `boolean`    | `false` | Single line with horizontal scroll                                |
 | `expandOnFocus`     | `boolean`    | `false` | Collapse to single line when unfocused, expand on focus           |
+| `popoverLayer`      | `'top-layer' \| 'inline'` | `'top-layer'` | Where suggestion lists, pickers and token dropdowns are drawn (see [Floating parts](#floating-parts)) |
 | `startAdornment`    | `ReactNode`  | -       | Element to render at the start of the input (e.g., search icon)   |
 | `endAdornment`      | `ReactNode`  | -       | Element to render at the end of the input (before clear button)   |
 | `immediatelyRender` | `boolean`    | `true`  | Render editor immediately. Set to `false` for SSR (e.g., Next.js) |
@@ -909,12 +910,50 @@ All styles are customizable via `--tsi-*` CSS variables. Override them in your C
   --tsi-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --tsi-z-dropdown: 50;
   --tsi-expand-max-lines: 4;
+
+  /* Floating parts (see Floating parts below) */
+  --tsi-dropdown-min-width: 12rem;
+  --tsi-dropdown-max-width: 24rem;
+  --tsi-dropdown-max-height: 12rem;
+  --tsi-suggestion-max-height: min(300px, 40dvh);
+  /* --tsi-popover-offset: unset by default (4px), see below */
 }
 ```
 
 The primary colors mark what the user is choosing: `--tsi-primary-muted` and `--tsi-primary-muted-foreground` are the background and text of the highlighted option in the suggestion list, the operator dropdown and the field dropdown of a token (a check mark on that option takes the text color), and `--tsi-primary` fills the selected day of the date picker and its close button. `--tsi-border-focus` is the border of the focused input and the keyboard focus outline on the parts of a token.
 
 `--tsi-token-gap` is the space between tokens, set as the margin of each token. `--tsi-token-border-width` is the border of a token: every part of a token fills the token's height inside it. The first and last parts of a token round their outer corners to `--tsi-radius` less that width, so their keyboard focus outline and their background follow the curve inside the token's border; `--tsi-radius-inner` rounds the buttons in the adornments and, up to `0.25rem`, the checkboxes of the date picker. `--tsi-popover-radius` is the corner radius of the suggestion list, the token dropdowns and the date pickers; left unset, they take `--tsi-radius` capped at `0.75rem`, so a pill-shaped input (`--tsi-radius: 9999px`) does not turn them into stadiums that clip their first and last rows. The box of the input takes `--tsi-radius` only up to half its height on one line (`--tsi-min-height` and its borders), so a pill value stays a pill on one line and becomes a rounded box when tokens wrap; tokens stay clear of its corners while `--tsi-padding-x` and `--tsi-token-gap` add up to at least about 4px at the default sizes. `--tsi-expand-max-lines` is the number of rows an `expandOnFocus` input shows when it opens. Its open height and the room it keeps on the page while open are computed from the sizes where they are used, so they follow sizes set on any ancestor; `--tsi-expand-max-height` and `--tsi-single-line-height` override them. Overrides of the color variables on `:root` only reach the light palette: while the system prefers dark, the dark palette is selected by `:root:not([data-theme="light"])`, which wins over `:root`. Override colors for the dark palette under that selector (inside `@media (prefers-color-scheme: dark)`) and under `.dark, [data-theme="dark"]`, or pin the page to the light palette with `data-theme="light"`.
+
+### Floating parts
+
+The suggestion lists, the date and datetime pickers and the dropdowns of a token (operator, field) are floating parts, and all of them are placed the same way. Each opens below what it belongs to (the input for a suggestion list or picker, at the left of the text it completes; the trigger for a token dropdown), opens above it when there is less room below than it needs, shifts sideways to stay inside its boundary, and is limited to the room it has there. It follows its anchor while the page or any scrolling ancestor scrolls, the window resizes, and the input changes height (an `expandOnFocus` input that opens, tokens that wrap).
+
+`popoverLayer` chooses the boundary:
+
+- `'top-layer'` (default): the part is shown in the browser's [top layer](https://developer.mozilla.org/docs/Glossary/Top_layer) with the `popover` attribute and placed against the viewport. No ancestor clips it or traps it, including one with `overflow: hidden`, `overflow: auto`, `transform`, `filter` or `contain`, and it draws above the rest of the page whatever its stacking contexts, so `--tsi-z-dropdown` does not apply.
+- `'inline'`: the part stays in the layout of the input's container (`position: absolute`, stacked with `--tsi-z-dropdown`). Use it when the host is meant to clip the parts, such as a panel that should hide everything outside its bounds. It flips and shifts within the ancestors that clip it, and what still does not fit is clipped.
+
+In both layers the part stays inside the `tsi-container` element in the DOM. It inherits the container's CSS variables and theme (`data-theme`, `.dark`, the `--tsi-*` variables you set on any ancestor), selectors scoped to the container or its ancestors keep matching it, and `classNames` apply as before.
+
+Each part carries attributes and variables to style against:
+
+| Name | On | Meaning |
+| --- | --- | --- |
+| `data-popover-layer` | the container and every floating part | `top-layer` or `inline` |
+| `data-placement` | every floating part | `bottom` or `top`: the side of its anchor it opened on |
+| `--tsi-popover-available-width`, `--tsi-popover-available-height` | every floating part, set by the component | the room between the part's anchor and the edge of its boundary, less 8px |
+| `--tsi-popover-offset` | read from the part | the gap between the part and its anchor; 4px when unset |
+| `--tsi-suggestion-max-height` | read by the suggestion list | its tallest height before it scrolls, further limited by the available height |
+| `--tsi-dropdown-max-height` | read by the token dropdowns | as above, for the operator and field dropdowns |
+
+```css
+/* Open lists a little further from the input, and fade them in from the side they open on */
+.search-toolbar { --tsi-popover-offset: 8px; }
+.tsi-dropdown[data-placement="bottom"] { animation: slide-down 120ms ease-out; }
+.tsi-dropdown[data-placement="top"] { animation: slide-up 120ms ease-out; }
+```
+
+The top layer needs the Popover API (Chrome and Edge 114, Firefox 125, Safari 17). Where it is missing, `'top-layer'` parts fall back to `position: fixed` against the viewport, which escapes clipping by `overflow` but not an ancestor with `transform`, `filter` or `contain`.
 
 ### Dark Mode
 
@@ -1282,6 +1321,7 @@ export const singleFieldSuggestion: CustomSuggestionConfig = {
 ## Requirements
 
 - React 18 or 19
+- For `popoverLayer="top-layer"` (the default), a browser with the Popover API: Chrome and Edge 114, Firefox 125, Safari 17 or later (see [Floating parts](#floating-parts) for older browsers)
 - Node.js 20 or later
 
 ## License

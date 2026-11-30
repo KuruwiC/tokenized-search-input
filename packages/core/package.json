@@ -55,6 +55,7 @@
     "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
     "@tiptap/core": "3.31.2",
     "@tiptap/extension-document": "3.31.2",
     "@tiptap/extension-history": "3.31.2",

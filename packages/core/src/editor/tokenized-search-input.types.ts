@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { ReactNode } from 'react';
+import type { PopoverLayer } from '../hooks/use-floating-placement';
 import type {
   ClassNames,
   FieldDefinition,
@@ -86,6 +87,20 @@ export interface TokenizedSearchInputProps {
    * @default false
    */
   expandOnFocus?: boolean;
+  /**
+   * Where the suggestion lists, the date pickers and the dropdowns of a token are drawn.
+   * - `'top-layer'` (default): above the whole page, so no ancestor of the input clips them,
+   *   including one with `overflow: hidden` or a `transform`. They flip above the input when
+   *   there is no room below and stay inside the viewport.
+   * - `'inline'`: in the layout of the input's container, stacked by `--tsi-z-dropdown`, so
+   *   an ancestor that clips its overflow clips them as well. They flip and shift to stay
+   *   inside the ancestors that clip them.
+   *
+   * Either way they stay inside the container in the DOM, so they inherit its theme and
+   * CSS variables and match selectors scoped to it.
+   * @default 'top-layer'
+   */
+  popoverLayer?: PopoverLayer;
 
   // Configuration props (grouped)
 

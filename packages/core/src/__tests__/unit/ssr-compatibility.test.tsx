@@ -15,7 +15,7 @@ describe('SSR compatibility', () => {
         />
       );
       expect(markup).toBe(
-        '<div class="tsi-root"><div class="tsi-container"><div class="tsi-input tsi-input--full-width"></div><div class="tsi-placeholder" aria-hidden="true">Search...</div></div></div>'
+        '<div class="tsi-root"><div data-popover-layer="top-layer" class="tsi-container"><div class="tsi-input tsi-input--full-width"></div><div class="tsi-placeholder" aria-hidden="true">Search...</div></div></div>'
       );
       expect(warning).toHaveBeenCalledWith(expect.stringContaining('immediatelyRender'));
     } finally {

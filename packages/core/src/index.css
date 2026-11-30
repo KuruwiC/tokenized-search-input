@@ -78,6 +78,7 @@
   --tsi-dropdown-min-width: 12rem;
   --tsi-dropdown-max-width: 24rem;
   --tsi-dropdown-max-height: 12rem;
+  --tsi-suggestion-max-height: min(300px, 40dvh);
   --tsi-scrollbar-width: 4px;
 }
 
@@ -833,7 +834,14 @@
 
   /* A popover takes the control radius only up to 0.75rem: a pill-shaped input must not turn
      the list into a stadium that clips its first and last rows. */
+  /* Every popover is placed by script: it writes position, left and top, and the room left
+     to the edges it may not cross as --tsi-popover-available-width and
+     --tsi-popover-available-height. The insets and margin undo the user-agent rules of an
+     element in the top layer, which centre it in the viewport. */
   :where(.tsi-popover) {
+    inset: auto;
+    margin: 0;
+    padding: 0;
     z-index: var(--tsi-z-dropdown);
     border-radius: var(--tsi-popover-radius, min(var(--tsi-radius), 0.75rem));
     border: 1px solid var(--tsi-border);
@@ -846,7 +854,7 @@
 
   :where(.tsi-token-operator__dropdown) {
     min-width: 6rem;
-    max-height: var(--tsi-dropdown-max-height);
+    max-height: min(var(--tsi-dropdown-max-height), var(--tsi-popover-available-height, 100vh));
     overflow: auto;
     padding: 0.25rem 0;
   }
@@ -940,8 +948,8 @@
 
   :where(.tsi-token-label-combobox__dropdown) {
     min-width: var(--tsi-dropdown-min-width);
-    max-width: var(--tsi-dropdown-max-width);
-    max-height: var(--tsi-dropdown-max-height);
+    max-width: min(var(--tsi-dropdown-max-width), var(--tsi-popover-available-width, 100vw));
+    max-height: min(var(--tsi-dropdown-max-height), var(--tsi-popover-available-height, 100vh));
     overflow: auto;
     padding: 0.25rem 0;
   }
@@ -1308,27 +1316,20 @@
 
   :where(.tsi-dropdown),
   :where(.tsi-dropdown--date) {
-    position: absolute;
     width: max-content;
+    max-height: var(--tsi-popover-available-height, 100vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   :where(.tsi-dropdown) {
     min-width: var(--tsi-dropdown-min-width);
-    max-width: calc(100vw - 2rem);
-    overflow-y: auto;
+    max-width: min(
+      var(--tsi-dropdown-max-width),
+      var(--tsi-popover-available-width, calc(100vw - 2rem))
+    );
+    max-height: min(var(--tsi-suggestion-max-height), var(--tsi-popover-available-height, 100vh));
     overflow-x: hidden;
-    overscroll-behavior: contain;
-  }
-
-  @media (min-width: 640px) {
-    :where(.tsi-dropdown) {
-      max-width: var(--tsi-dropdown-max-width);
-    }
-  }
-
-  :where(.tsi-dropdown--top-full) {
-    top: 100%;
-    margin-top: 0.25rem;
   }
 
   /* === Suggestion Item (shared) === */

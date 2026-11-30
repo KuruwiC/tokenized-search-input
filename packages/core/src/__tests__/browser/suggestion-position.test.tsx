@@ -14,23 +14,26 @@ interface OpenSuggestion {
   container: HTMLElement;
   pm: HTMLElement;
   overlay: () => HTMLElement;
-  /** Where the suggestion belongs: under its anchor, held inside the container. */
+  /** Where the suggestion belongs: under its anchor, held inside the viewport. */
   expectedLeft: () => number;
 }
 
-function anchorLeft(editor: Editor, container: HTMLElement): number {
+/** The room the suggestion keeps from the edges of the viewport. */
+const EDGE_PADDING = 8;
+
+function anchorLeft(editor: Editor): number {
   const pos = resolveAnchorPos(
     editor.state.doc,
     suggestionKey.getState(editor.state)?.anchor ?? null
   );
   if (pos === null) throw new Error('the suggestion has no anchor');
-  return editor.view.coordsAtPos(pos).left - container.getBoundingClientRect().left;
+  return editor.view.coordsAtPos(pos).left;
 }
 
 /**
  * A single-line editor 500px wide whose text overflows it, with the field suggestions
  * open for `st` typed after the third word: far enough from both edges that a 60px scroll
- * moves the suggestion without the container's edges holding it back.
+ * moves the suggestion without the viewport's edges holding it back.
  */
 async function openSuggestionInScrollingInput(): Promise<OpenSuggestion> {
   const ref = createRef<TokenizedSearchInputRef>();
@@ -58,8 +61,8 @@ async function openSuggestionInScrollingInput(): Promise<OpenSuggestion> {
   };
   await waitForFrames(() => overlay());
   const expectedLeft = () => {
-    const maxLeft = container.getBoundingClientRect().width - overlay().offsetWidth;
-    return Math.max(0, Math.min(anchorLeft(editor, container), maxLeft));
+    const maxLeft = document.documentElement.clientWidth - EDGE_PADDING - overlay().offsetWidth;
+    return Math.max(EDGE_PADDING, Math.min(anchorLeft(editor), maxLeft));
   };
   pm.scrollLeft = 0;
   await waitForFrames(() => expect(overlayLeft(overlay())).toBeCloseTo(expectedLeft(), 0));
@@ -67,7 +70,7 @@ async function openSuggestionInScrollingInput(): Promise<OpenSuggestion> {
 }
 
 function overlayLeft(element: HTMLElement): number {
-  return Number.parseFloat(element.style.left);
+  return element.getBoundingClientRect().left;
 }
 
 describe('suggestion position', () => {
@@ -81,16 +84,14 @@ describe('suggestion position', () => {
     expect(overlayLeft(overlay())).toBeCloseTo(expectedLeft(), 0);
   });
 
-  it('stays within the container when the container narrows', async () => {
-    const { frame, container, overlay, expectedLeft } = await openSuggestionInScrollingInput();
-    const before = overlayLeft(overlay());
+  it('stays within the viewport when its anchor nears the right edge', async () => {
+    const { frame, overlay, expectedLeft } = await openSuggestionInScrollingInput();
 
-    frame.style.width = '320px';
+    frame.style.marginLeft = `${document.documentElement.clientWidth - 520}px`;
 
-    await waitForFrames(() => expect(overlayLeft(overlay())).toBeLessThan(before));
-    expect(overlayLeft(overlay())).toBeLessThanOrEqual(
-      container.getBoundingClientRect().width - overlay().offsetWidth
+    await waitForFrames(() => expect(overlayLeft(overlay())).toBeCloseTo(expectedLeft(), 0));
+    expect(overlay().getBoundingClientRect().right).toBeLessThanOrEqual(
+      document.documentElement.clientWidth - EDGE_PADDING + 0.5
     );
-    expect(overlayLeft(overlay())).toBeCloseTo(expectedLeft(), 0);
   });
 });

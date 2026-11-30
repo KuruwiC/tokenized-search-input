@@ -13,7 +13,7 @@ export function useSuggestionDismissal(
   editor: Editor,
   suggestionState: SuggestionState | undefined,
   containerRef: RefObject<HTMLElement | null>,
-  suggestionRef: RefObject<HTMLElement | null>,
+  suggestion: HTMLElement | null,
   getValueInput: () => HTMLInputElement | null
 ): void {
   const type = suggestionState?.type ?? null;
@@ -21,13 +21,13 @@ export function useSuggestionDismissal(
   const isInside = useCallback(
     (el: Element | null): boolean => {
       if (!el) return false;
-      if (suggestionRef.current?.contains(el)) return true;
+      if (suggestion?.contains(el)) return true;
       if (interactionBoundary(suggestionKey.getState(editor.state)?.type ?? null) === 'container') {
         return containerRef.current?.contains(el) === true;
       }
       return getValueInput()?.contains(el) === true;
     },
-    [editor, containerRef, suggestionRef, getValueInput]
+    [editor, containerRef, suggestion, getValueInput]
   );
 
   // The suggestion is read again when the handler runs: it may have changed since the

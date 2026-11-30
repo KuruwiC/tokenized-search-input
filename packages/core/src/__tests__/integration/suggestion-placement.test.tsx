@@ -3,10 +3,8 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TokenizedSearchInput } from '../../editor/tokenized-search-input';
-import type { TokenizedSearchInputRef } from '../../editor/tokenized-search-input.types';
 import { fields } from '../helpers/suggestion-layer';
 
 afterEach(() => {
@@ -22,53 +20,42 @@ function suggestionRoot(): HTMLElement {
 }
 
 describe('suggestion placement', () => {
-  it('hangs below the container by default', async () => {
+  it('opens in the top layer by default, fixed to the viewport', async () => {
     const user = userEvent.setup();
     render(<TokenizedSearchInput fields={fields} />);
 
     await user.click(screen.getByRole('combobox'));
     await screen.findByRole('listbox');
 
-    expect(suggestionRoot()).toHaveClass('tsi-dropdown--top-full');
-    expect(suggestionRoot().style.top).toBe('');
+    await waitFor(() => expect(suggestionRoot().style.position).toBe('fixed'));
+    expect(suggestionRoot()).toHaveAttribute('data-popover-layer', 'top-layer');
   });
 
-  it('sits below the whole input when the container expands on focus and has focus', async () => {
-    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(72);
+  it('opens in the layout of the container when told to stay inline', async () => {
     const user = userEvent.setup();
-    render(<TokenizedSearchInput fields={fields} expandOnFocus />);
+    render(<TokenizedSearchInput fields={fields} popoverLayer="inline" />);
 
     await user.click(screen.getByRole('combobox'));
     await screen.findByRole('listbox');
 
-    await waitFor(() => expect(suggestionRoot().style.top).toBe('72px'));
-    expect(suggestionRoot()).not.toHaveClass('tsi-dropdown--top-full');
+    await waitFor(() => expect(suggestionRoot().style.position).toBe('absolute'));
+    expect(suggestionRoot()).toHaveAttribute('data-popover-layer', 'inline');
+    expect(suggestionRoot()).not.toHaveAttribute('popover');
   });
 
-  it('opens and follows a scroll in an environment without ResizeObserver', async () => {
+  it('opens and is placed again on a scroll without ResizeObserver or IntersectionObserver', async () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    const ref = createRef<TokenizedSearchInputRef>();
+    vi.stubGlobal('IntersectionObserver', undefined);
     const user = userEvent.setup();
-    const { container } = render(<TokenizedSearchInput ref={ref} fields={fields} singleLine />);
+    render(<TokenizedSearchInput fields={fields} singleLine />);
 
     await user.click(screen.getByRole('combobox'));
     await screen.findByRole('listbox');
-    const editor = ref.current?.getEditor();
-    if (!editor) throw new Error('editor is unavailable');
-    vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({
-      left: 40,
-      right: 40,
-      top: 0,
-      bottom: 0,
-    });
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      DOMRect.fromRect({ x: 0, y: 0, width: 500, height: 32 })
-    );
+    await waitFor(() => expect(suggestionRoot().dataset.placement).toBe('bottom'));
+    suggestionRoot().removeAttribute('data-placement');
 
-    const pm = container.querySelector('.ProseMirror');
-    if (!pm) throw new Error('editor did not render');
-    fireEvent.scroll(pm);
+    fireEvent.scroll(window);
 
-    await waitFor(() => expect(suggestionRoot().style.left).toBe('40px'));
+    await waitFor(() => expect(suggestionRoot().dataset.placement).toBe('bottom'));
   });
 });

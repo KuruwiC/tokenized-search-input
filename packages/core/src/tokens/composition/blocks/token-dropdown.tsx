@@ -1,26 +1,11 @@
-import {
-  type ReactNode,
-  type Ref,
-  type RefObject,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, type RefObject, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useFloatingPlacement } from '../../../hooks/use-floating-placement';
 import { useScrollActiveIntoView } from '../../../hooks/use-scroll-active-into-view';
 import { cn } from '../../../utils/cn';
 import type { CursorPosition } from '../contexts/token-focus-context';
 
 const NO_ACTIVE_OPTION = -1;
-
-const LIST_OFFSET = 4;
-
-interface ListPlacement {
-  container: HTMLElement;
-  top: number;
-  left: number;
-}
 
 interface ActiveBounds {
   min: number;
@@ -40,8 +25,9 @@ export interface TokenDropdownState {
   activeIndex: number;
   listId: string;
   anchorRef: RefObject<HTMLElement | null>;
-  listRef: Ref<HTMLDivElement>;
-  placement: ListPlacement | null;
+  listRef: (element: HTMLElement | null) => void;
+  /** The container the open list is rendered in, else null. */
+  container: HTMLElement | null;
   open: (activeIndex?: number) => void;
   close: () => void;
   setActiveIndex: (index: number) => void;
@@ -63,40 +49,14 @@ export function useTokenDropdown(
   onOpen?: () => void
 ): TokenDropdownState {
   const listId = useId();
-  const listRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(NO_ACTIVE_OPTION);
-  const [placement, setPlacement] = useState<ListPlacement | null>(null);
-
-  // The list is fixed to the viewport below the trigger and follows it while the page moves
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const anchor = anchorRef.current;
-    const container = anchor?.closest<HTMLElement>('.tsi-container');
-    if (!anchor || !container) return;
-
-    // A scroll inside the list, or of something else, leaves the trigger where it was
-    let placedTop: number | undefined;
-    let placedLeft: number | undefined;
-    const place = () => {
-      const rect = anchor.getBoundingClientRect();
-      const top = rect.bottom + LIST_OFFSET;
-      const left = rect.left;
-      if (top === placedTop && left === placedLeft) return;
-      placedTop = top;
-      placedLeft = left;
-      setPlacement({ container, top, left });
-    };
-    place();
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
-    };
-  }, [isOpen, anchorRef]);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const list = useFloatingPlacement(() => anchorRef.current);
 
   const open = (index = NO_ACTIVE_OPTION) => {
+    // Rendered in the container rather than in the token, out of the editable content
+    setContainer(anchorRef.current?.closest<HTMLElement>('.tsi-container') ?? null);
     setActiveIndex(index);
     setIsOpen(true);
     onOpen?.();
@@ -111,7 +71,7 @@ export function useTokenDropdown(
 
   const holdsFocus = (target: EventTarget | null) =>
     target instanceof Node &&
-    (anchorRef.current?.contains(target) === true || listRef.current?.contains(target) === true);
+    (anchorRef.current?.contains(target) === true || list.element?.contains(target) === true);
 
   const handleListKey = (key: string, bounds?: ActiveBounds) => {
     const move = (delta: number) => {
@@ -138,8 +98,8 @@ export function useTokenDropdown(
     activeIndex,
     listId,
     anchorRef,
-    listRef,
-    placement,
+    listRef: list.ref,
+    container,
     open,
     close,
     setActiveIndex,
@@ -198,7 +158,7 @@ export interface TokenDropdownProps {
   empty?: ReactNode;
 }
 
-/** The list of a token's dropdown, in the editor container and under the trigger. */
+/** The list of a token's dropdown, rendered in the editor container and placed at the trigger. */
 export function TokenDropdown({
   dropdown,
   label,
@@ -208,8 +168,8 @@ export function TokenDropdown({
   optionClassName,
   empty,
 }: TokenDropdownProps): React.ReactElement | null {
-  const { isOpen, placement } = dropdown;
-  if (!isOpen || !placement) return null;
+  const { isOpen, container } = dropdown;
+  if (!isOpen || !container) return null;
 
   return createPortal(
     <DropdownList
@@ -224,17 +184,15 @@ export function TokenDropdown({
       className={className}
       optionClassName={optionClassName}
       empty={empty}
-      top={placement.top}
-      left={placement.left}
     />,
-    placement.container
+    container
   );
 }
 
 interface DropdownListProps {
   id: string;
   optionId: (index: number) => string;
-  listRef: Ref<HTMLDivElement>;
+  listRef: (element: HTMLElement | null) => void;
   label: string;
   options: readonly TokenDropdownOption[];
   activeIndex: number;
@@ -243,8 +201,6 @@ interface DropdownListProps {
   className?: string;
   optionClassName?: string;
   empty?: ReactNode;
-  top: number;
-  left: number;
 }
 
 // Mounted only while the list is shown, so the active option is scrolled into view on open
@@ -260,8 +216,6 @@ function DropdownList({
   className,
   optionClassName,
   empty,
-  top,
-  left,
 }: DropdownListProps): React.ReactElement {
   const optionRefs = useScrollActiveIntoView<HTMLButtonElement>(activeIndex);
 
@@ -271,7 +225,6 @@ function DropdownList({
       id={id}
       role="listbox"
       aria-label={label}
-      style={{ position: 'fixed', top, left }}
       className={cn('tsi-popover', className)}
     >
       {options.map((option, index) => (

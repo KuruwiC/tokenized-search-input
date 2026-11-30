@@ -1,11 +1,11 @@
+import type { VirtualElement } from '@floating-ui/dom';
 import type { Editor } from '@tiptap/core';
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { getEditorContext } from '../extensions/editor-context';
 import { useEditorContextUpdate } from '../hooks/use-editor-context-update';
 import { useEditorSelector } from '../hooks/use-editor-selector';
+import { useFloatingPlacement } from '../hooks/use-floating-placement';
 import { usePluginState } from '../hooks/use-plugin-state';
-import { useSuggestionPosition } from '../hooks/use-suggestion-position';
-import { useVisualViewport } from '../hooks/use-visual-viewport';
 import type { DateTimeValue } from '../pickers/date-time-value';
 import {
   dispatchCloseSuggestion,
@@ -31,10 +31,36 @@ export interface SuggestionOverlayProps {
   onDateChange?: (value: DateTimeValue | null, fieldKey: string) => void;
   onDateClose?: () => void;
   onCustomLoadMore?: () => void;
-  expandOnFocus?: boolean;
   /** Stable ids shared by the combobox and its active options. */
   listboxId: string;
   optionIdPrefix: string;
+}
+
+/**
+ * The box the suggestion is placed against: the container's top and bottom, so the
+ * suggestion clears the whole input however tall it is, at the left of the anchor.
+ */
+function anchorReference(
+  editor: Editor,
+  container: HTMLElement,
+  getAnchorPos: () => number | null
+): VirtualElement {
+  return {
+    contextElement: editor.view.dom,
+    getBoundingClientRect: () => {
+      const box = container.getBoundingClientRect();
+      const pos = getAnchorPos();
+      let left = box.left;
+      if (pos !== null) {
+        try {
+          left = editor.view.coordsAtPos(pos).left;
+        } catch {
+          // A position the document no longer has keeps the suggestion at the container's start
+        }
+      }
+      return DOMRect.fromRect({ x: left, y: box.top, width: 0, height: box.height });
+    },
+  };
 }
 
 /**
@@ -50,32 +76,27 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
   onDateChange,
   onDateClose,
   onCustomLoadMore,
-  expandOnFocus = false,
   listboxId,
   optionIdPrefix,
 }) => {
-  const suggestionRef = useRef<HTMLDivElement>(null);
   const suggestionState = usePluginState(editor, suggestionKey);
   useEditorContextUpdate(editor);
   const { fields, classNames, renderDatePicker, renderDateTimePicker, paginationLabels } =
     getEditorContext(editor);
-  const { height: viewportHeight } = useVisualViewport();
   const type = suggestionState?.type ?? null;
   const isPicker = isPickerType(type);
 
   const anchorPos = useEditorSelector(editor, (state) =>
     resolveAnchorPos(state.doc, suggestionKey.getState(state)?.anchor ?? null)
   );
-  const position = useSuggestionPosition(
-    editor,
-    anchorPos,
-    type,
-    containerRef,
-    suggestionRef,
-    expandOnFocus
-  );
+  const anchorPosRef = useRef(anchorPos);
+  anchorPosRef.current = anchorPos;
+  const placement = useFloatingPlacement(() => {
+    const container = containerRef.current;
+    return container ? anchorReference(editor, container, () => anchorPosRef.current) : null;
+  });
   const { getValueInput, restoreFocus } = useValueInput(editor);
-  useSuggestionDismissal(editor, suggestionState, containerRef, suggestionRef, getValueInput);
+  useSuggestionDismissal(editor, suggestionState, containerRef, placement.element, getValueInput);
   const datePicker = useDatePickerState(editor, suggestionState, onDateChange);
 
   useEffect(() => {
@@ -141,23 +162,13 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
   });
   if (!content) return null;
 
-  const top = position?.top;
-  const maxDropdownHeight = Math.min(300, viewportHeight * 0.4);
-
   return (
     <div
-      ref={suggestionRef}
+      ref={placement.ref}
       data-suggestion-root
-      style={{
-        left: position?.left ?? 0,
-        top: top !== undefined ? `${top}px` : undefined,
-        marginTop: top !== undefined ? '4px' : undefined,
-        maxHeight: isPicker ? undefined : `${maxDropdownHeight}px`,
-      }}
       className={cn(
         'tsi-popover',
         isPicker ? 'tsi-dropdown--date' : 'tsi-dropdown',
-        top === undefined && 'tsi-dropdown--top-full',
         classNames?.dropdown
       )}
       // A list names its own listbox; a picker is a dialog the combobox points at

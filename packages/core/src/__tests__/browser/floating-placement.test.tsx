@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import type { FieldDefinition, TokenizedSearchInputProps } from '../../index';
+import {
+  editLastToken,
+  finishAnimations,
+  focusEditor,
+  type MountedAround,
+  mountEditorAround,
+  pressUntil,
+  waitForFrames,
+} from './harness';
+
+const fields: FieldDefinition[] = [
+  { key: 'status', label: 'Status', type: 'string', operators: ['is', 'is_not'] },
+  { key: 'owner', label: 'Owner', type: 'string', operators: ['is', 'is_not'] },
+  { key: 'priority', label: 'Priority', type: 'string', operators: ['is'] },
+  { key: 'project', label: 'Project', type: 'string', operators: ['is'] },
+  { key: 'created', label: 'Created', type: 'datetime', operators: ['is'] },
+];
+
+/** A card that rounds its corners by clipping what overflows it, as short as the input. */
+const SHORT_CLIPPING_CARD = { overflow: 'hidden', height: '60px', 'border-radius': '12px' };
+
+/** Space at the end of the frame the test page lays the editor out in. */
+const VIEWPORT_MARGIN = 8;
+
+async function mount(
+  value: string,
+  style: Record<string, string>,
+  props: Partial<TokenizedSearchInputProps> = {}
+): Promise<MountedAround> {
+  return mountEditorAround(value, { fields, ...props }, { width: '420px', variables: style });
+}
+
+function popover(selector: string): HTMLElement {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (!element) throw new Error(`${selector} is not open`);
+  return element;
+}
+
+async function openSuggestions(m: MountedAround): Promise<HTMLElement> {
+  await focusEditor(m, 'end');
+  const list = await waitForFrames(() => {
+    const element = popover('.tsi-dropdown');
+    expect(element.querySelectorAll('.tsi-suggestion-item')).toHaveLength(fields.length);
+    return element;
+  });
+  await finishAnimations();
+  return list;
+}
+
+async function openDatePicker(m: MountedAround): Promise<HTMLElement> {
+  await editLastToken(m);
+  const picker = await waitForFrames(() => popover('.tsi-dropdown--date'));
+  await finishAnimations();
+  return picker;
+}
+
+async function openOperatorDropdown(m: MountedAround): Promise<HTMLElement> {
+  await editLastToken(m);
+  await pressUntil('{ArrowLeft}', () =>
+    Boolean(document.activeElement?.matches('.tsi-token-operator--interactive'))
+  );
+  await userEvent.keyboard('{Enter}');
+  const list = await waitForFrames(() => popover('.tsi-token-operator__dropdown'));
+  await finishAnimations();
+  return list;
+}
+
+/** Whether a press at the centre of `element` lands on it, so it is painted there and on top. */
+function hitTestable(element: Element): boolean {
+  const rect = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return hit !== null && element.contains(hit);
+}
+
+function lastOption(list: HTMLElement): HTMLElement {
+  const options = list.querySelectorAll<HTMLElement>('.tsi-suggestion-item');
+  const last = options[options.length - 1];
+  if (!last) throw new Error('the list has no option');
+  return last;
+}
+
+/** The lowest interactive part of a date picker: its bottom row of controls. */
+function lowestControl(picker: HTMLElement): HTMLElement {
+  const controls = [...picker.querySelectorAll<HTMLElement>('button, input')];
+  const lowest = controls.reduce<HTMLElement | null>(
+    (current, control) =>
+      !current || control.getBoundingClientRect().bottom > current.getBoundingClientRect().bottom
+        ? control
+        : current,
+    null
+  );
+  if (!lowest) throw new Error('the picker has no control');
+  return lowest;
+}
+
+/** Pins the element around the input to the bottom of the viewport, leaving no room below it. */
+const AT_VIEWPORT_BOTTOM = {
+  position: 'fixed',
+  left: '8px',
+  bottom: `${VIEWPORT_MARGIN}px`,
+};
+
+describe('a floating part inside an ancestor that clips its overflow', () => {
+  it('shows the whole suggestion list over the ancestor', async () => {
+    const m = await mount('', SHORT_CLIPPING_CARD);
+    const list = await openSuggestions(m);
+
+    expect(list.getBoundingClientRect().bottom).toBeGreaterThan(
+      m.wrapper.getBoundingClientRect().bottom
+    );
+    expect(hitTestable(lastOption(list))).toBe(true);
+  });
+
+  it('shows the whole date picker over the ancestor', async () => {
+    const m = await mount('created:is:2024-01-15', SHORT_CLIPPING_CARD);
+    const picker = await openDatePicker(m);
+
+    expect(hitTestable(lowestControl(picker))).toBe(true);
+  });
+
+  it('escapes an ancestor that is also a containing block for fixed elements', async () => {
+    const m = await mount('', { ...SHORT_CLIPPING_CARD, transform: 'translateX(0)' });
+    const list = await openSuggestions(m);
+
+    expect(hitTestable(lastOption(list))).toBe(true);
+  });
+
+  it('keeps the theme set on the element around the input', async () => {
+    const m = await mountEditorAround(
+      '',
+      { fields },
+      { width: '420px', variables: SHORT_CLIPPING_CARD, attributes: { 'data-theme': 'dark' } }
+    );
+    const list = await openSuggestions(m);
+
+    expect(getComputedStyle(list).backgroundColor).toBe(
+      getComputedStyle(m.container).backgroundColor
+    );
+    expect(getComputedStyle(list).backgroundColor).not.toBe('rgb(255, 255, 255)');
+  });
+
+  it('is clipped by the ancestor when the input is told to stay in its layout', async () => {
+    const m = await mount('', SHORT_CLIPPING_CARD, { popoverLayer: 'inline' });
+    const list = await openSuggestions(m);
+
+    expect(hitTestable(lastOption(list))).toBe(false);
+  });
+});
+
+describe('a floating part inside a scrolling ancestor', () => {
+  it('follows the input while the ancestor scrolls and stays whole', async () => {
+    const m = await mount('', {
+      overflow: 'auto',
+      'box-sizing': 'border-box',
+      height: '120px',
+      'padding-top': '40px',
+      'padding-bottom': '400px',
+    });
+    const list = await openSuggestions(m);
+    const gap = () => list.getBoundingClientRect().top - m.container.getBoundingClientRect().bottom;
+    const before = gap();
+
+    m.wrapper.scrollTop = 30;
+
+    await waitForFrames(() => expect(gap()).toBeCloseTo(before, 0));
+    expect(m.container.getBoundingClientRect().top).toBeLessThan(
+      m.wrapper.getBoundingClientRect().top + 40 - 20
+    );
+    expect(hitTestable(lastOption(list))).toBe(true);
+  });
+});
+
+describe('a floating part with no room below the input', () => {
+  it('opens the suggestion list above the input', async () => {
+    const m = await mount('', AT_VIEWPORT_BOTTOM);
+    const list = await openSuggestions(m);
+
+    expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      m.container.getBoundingClientRect().top
+    );
+    expect(list.dataset.placement).toBe('top');
+    expect(hitTestable(lastOption(list))).toBe(true);
+  });
+
+  it('places the operator dropdown of a token through the same placement', async () => {
+    const m = await mount('status:is:open', { ...AT_VIEWPORT_BOTTOM, ...SHORT_CLIPPING_CARD });
+    const list = await openOperatorDropdown(m);
+    const trigger = document.activeElement;
+    if (!(trigger instanceof HTMLElement)) throw new Error('no trigger holds focus');
+
+    expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      trigger.getBoundingClientRect().top
+    );
+    expect(list.dataset.placement).toBe('top');
+    expect(list.dataset.popoverLayer).toBe('top-layer');
+    const options = list.querySelectorAll('[role="option"]');
+    const last = options[options.length - 1];
+    if (!last) throw new Error('the dropdown has no option');
+    expect(hitTestable(last)).toBe(true);
+  });
+});
+
+describe('an expandOnFocus input', () => {
+  it('opens the suggestion list under the expanded input', async () => {
+    const m = await mount(
+      'status:is:a owner:is:b priority:is:c project:is:d',
+      SHORT_CLIPPING_CARD,
+      {
+        expandOnFocus: true,
+      }
+    );
+    const list = await openSuggestions(m);
+
+    await waitForFrames(() =>
+      expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        m.container.getBoundingClientRect().bottom
+      )
+    );
+    expect(
+      list.getBoundingClientRect().top - m.container.getBoundingClientRect().bottom
+    ).toBeLessThan(8);
+    expect(hitTestable(lastOption(list))).toBe(true);
+  });
+});
+
+describe('pointer and focus with the list over the page', () => {
+  it('selects an option pressed in the list and keeps the editor focused', async () => {
+    const m = await mount('', SHORT_CLIPPING_CARD);
+    const list = await openSuggestions(m);
+
+    await userEvent.click(lastOption(list));
+
+    await waitForFrames(() => expect(JSON.stringify(m.editor.getJSON())).toContain('created'));
+    expect(m.container.contains(document.activeElement)).toBe(true);
+  });
+
+  it('closes on a press outside the input', async () => {
+    const m = await mount('', SHORT_CLIPPING_CARD);
+    await openSuggestions(m);
+
+    await userEvent.click(document.body, { position: { x: 700, y: 500 } });
+
+    await waitForFrames(() => expect(document.querySelector('.tsi-dropdown')).toBeNull());
+  });
+});

@@ -1,6 +1,7 @@
 import { EditorContent } from '@tiptap/react';
 import { forwardRef, useCallback, useId, useRef } from 'react';
 import { useDevWarnings } from '../hooks/use-dev-warnings';
+import { DEFAULT_POPOVER_LAYER } from '../hooks/use-floating-placement';
 import { SuggestionOverlay } from '../suggestions/suggestion-overlay';
 import type { QuerySnapshot } from '../types';
 import { cn } from '../utils/cn';
@@ -42,6 +43,7 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
       classNames,
       singleLine = false,
       expandOnFocus = false,
+      popoverLayer = DEFAULT_POPOVER_LAYER,
       suggestions,
       initialDelimiter,
       immediatelyRender = true,
@@ -112,6 +114,7 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
     const containerElement = (
       <div
         ref={containerRef}
+        data-popover-layer={popoverLayer}
         aria-disabled={disabled || undefined}
         className={cn(
           'tsi-container',
@@ -192,7 +195,6 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
             onDateChange={handleDateChange}
             onDateClose={handleDateClose}
             onCustomLoadMore={onCustomLoadMore}
-            expandOnFocus={expandOnFocus}
             listboxId={suggestionListId}
             optionIdPrefix={suggestionOptionIdPrefix}
           />
