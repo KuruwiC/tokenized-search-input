@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { TokenizedSearchInput, type TokenizedSearchInputRef } from '../../index';
 import { resolveAnchorPos, suggestionKey } from '../../plugins/suggestion';
-import { fields, waitForFrames } from './harness';
+import { fields, placeCaret, waitForFrames } from './harness';
 
 const WORDS = Array.from({ length: 30 }, () => 'lorem').join(' ');
 
@@ -47,8 +47,7 @@ async function openSuggestionInScrollingInput(): Promise<OpenSuggestion> {
   expect(pm.scrollWidth).toBeGreaterThan(pm.clientWidth);
 
   const afterThirdWord = 1 + 'lorem '.length * 2 + 'lorem'.length;
-  editor.commands.focus();
-  editor.commands.setTextSelection(afterThirdWord);
+  await placeCaret({ ref, editor, pm, value: () => '' }, afterThirdWord);
   pm.scrollLeft = 0;
   await userEvent.keyboard(' st');
 
