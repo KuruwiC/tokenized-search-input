@@ -321,3 +321,41 @@ describe('the list of a token', () => {
     expect(list.matches(':popover-open')).toBe(true);
   });
 });
+
+describe('a floating part with little horizontal room', () => {
+  /** A narrow panel the input stays inside, that clips what overflows it. */
+  const NARROW_PANEL = { overflow: 'hidden', height: '460px' };
+
+  it('keeps an inline suggestion list inside the panel that clips it', async () => {
+    const m = await mountEditorAround(
+      '',
+      { fields, popoverLayer: 'inline' },
+      { width: '180px', variables: NARROW_PANEL }
+    );
+    const list = await openSuggestions(m);
+    const panel = m.wrapper.getBoundingClientRect();
+
+    const box = list.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(panel.left + VIEWPORT_MARGIN - 0.5);
+    expect(box.right).toBeLessThanOrEqual(panel.right - VIEWPORT_MARGIN + 0.5);
+  });
+
+  it('lets an inline date picker scroll to its last column and its bottom controls', async () => {
+    const m = await mountEditorAround(
+      'created:is:2024-01-15',
+      { fields, popoverLayer: 'inline' },
+      { width: '180px', variables: NARROW_PANEL }
+    );
+    const picker = await openDatePicker(m);
+    const panel = m.wrapper.getBoundingClientRect();
+    expect(picker.getBoundingClientRect().right).toBeLessThanOrEqual(panel.right + 0.5);
+
+    picker.scrollTo({ left: picker.scrollWidth, top: picker.scrollHeight });
+
+    await waitForFrames(() => expect(hitTestable(lowestControl(picker))).toBe(true));
+    const days = picker.querySelectorAll<HTMLElement>('td, [role="gridcell"]');
+    const lastColumn = days[6];
+    if (!lastColumn) throw new Error('the calendar has no seventh column');
+    expect(hitTestable(lastColumn)).toBe(true);
+  });
+});

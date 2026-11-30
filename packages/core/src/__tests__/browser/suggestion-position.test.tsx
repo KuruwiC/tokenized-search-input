@@ -95,3 +95,18 @@ describe('suggestion position', () => {
     );
   });
 });
+
+describe('suggestion position at the right edge of the viewport', () => {
+  it('shifts left by as much as it overflows instead of flipping to the other side of its anchor', async () => {
+    const { frame, overlay, expectedLeft } = await openSuggestionInScrollingInput();
+    const width = overlay().offsetWidth;
+    const room = document.documentElement.clientWidth - EDGE_PADDING;
+    const before = overlayLeft(overlay());
+
+    // One pixel past the point where the list stops fitting to the right of its anchor
+    frame.style.marginLeft = `${room - width + 1 - before}px`;
+
+    await waitForFrames(() => expect(overlayLeft(overlay())).toBeCloseTo(room - width, 0));
+    expect(overlayLeft(overlay())).toBeCloseTo(expectedLeft(), 0);
+  });
+});

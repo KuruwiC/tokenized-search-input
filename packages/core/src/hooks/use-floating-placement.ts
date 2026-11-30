@@ -75,7 +75,14 @@ function startPlacement(
       placement: 'bottom-start',
       middleware: [
         offset(offsetOf(floating)),
-        flip({ padding: EDGE_PADDING, fallbackStrategy: 'bestFit' }),
+        // Only the side flips; shift handles horizontal overflow, so the part never jumps
+        // across its anchor
+        flip({
+          padding: EDGE_PADDING,
+          fallbackStrategy: 'bestFit',
+          crossAxis: false,
+          flipAlignment: false,
+        }),
         shift({ padding: EDGE_PADDING }),
         size({
           padding: EDGE_PADDING,
