@@ -3,8 +3,21 @@
  * closed trigger and the state, keys and focus rules of an open list.
  */
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FloatingRootContext } from '../../hooks/floating-root';
 import { handleClosedKey, useTokenDropdown } from '../../tokens/composition/blocks/token-dropdown';
+
+/** Renders under the floating root of an input whose container is `container`. */
+function inputRoot(container: HTMLElement | null) {
+  return ({ children }: { children: ReactNode }) => (
+    <FloatingRootContext.Provider
+      value={{ containerRef: { current: container }, layer: 'top-layer' }}
+    >
+      {children}
+    </FloatingRootContext.Provider>
+  );
+}
 
 describe('handleClosedKey', () => {
   const navigation = () => ({
@@ -75,7 +88,9 @@ describe('useTokenDropdown', () => {
     const anchor = document.createElement('button');
     document.body.appendChild(anchor);
     const anchorRef = { current: anchor };
-    const rendered = renderHook(() => useTokenDropdown(anchorRef, onOpen));
+    const rendered = renderHook(() => useTokenDropdown(anchorRef, onOpen), {
+      wrapper: inputRoot(null),
+    });
     return { anchor, ...rendered };
   }
 
@@ -203,13 +218,14 @@ describe('useTokenDropdown container', () => {
     document.body.replaceChildren();
   });
 
-  it('renders the open list in the container of its trigger', () => {
+  it('renders the open list in the container of its input', () => {
     const container = document.createElement('div');
-    container.className = 'tsi-container';
     const anchor = document.createElement('button');
     container.appendChild(anchor);
     document.body.appendChild(container);
-    const { result } = renderHook(() => useTokenDropdown({ current: anchor }));
+    const { result } = renderHook(() => useTokenDropdown({ current: anchor }), {
+      wrapper: inputRoot(container),
+    });
 
     expect(result.current.container).toBeNull();
     act(() => result.current.open(0));

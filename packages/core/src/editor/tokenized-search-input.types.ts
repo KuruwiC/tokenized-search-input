@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import type { ReactNode } from 'react';
-import type { PopoverLayer } from '../hooks/use-floating-placement';
+import type { PopoverLayer } from '../hooks/floating-root';
 import type {
   ClassNames,
   FieldDefinition,

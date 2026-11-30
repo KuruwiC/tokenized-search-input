@@ -1,7 +1,11 @@
 import { EditorContent } from '@tiptap/react';
-import { forwardRef, useCallback, useId, useRef } from 'react';
+import { forwardRef, useCallback, useId, useMemo, useRef } from 'react';
+import {
+  DEFAULT_POPOVER_LAYER,
+  type FloatingRoot,
+  FloatingRootContext,
+} from '../hooks/floating-root';
 import { useDevWarnings } from '../hooks/use-dev-warnings';
-import { DEFAULT_POPOVER_LAYER } from '../hooks/use-floating-placement';
 import { SuggestionOverlay } from '../suggestions/suggestion-overlay';
 import type { QuerySnapshot } from '../types';
 import { cn } from '../utils/cn';
@@ -55,6 +59,10 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
 
     const config = useEditorConfig(props);
     const containerRef = useRef<HTMLDivElement>(null);
+    const floatingRoot = useMemo<FloatingRoot>(
+      () => ({ containerRef, layer: popoverLayer }),
+      [popoverLayer]
+    );
     const instanceId = useId().replace(/:/g, '');
     const suggestionListId = `tsi-suggestions-${instanceId}`;
     const suggestionOptionIdPrefix = `tsi-suggestion-option-${instanceId}`;
@@ -188,7 +196,6 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
         {editor && (
           <SuggestionOverlay
             editor={editor}
-            containerRef={containerRef}
             onFieldSelect={handleFieldSelect}
             onValueSelect={handleValueSelect}
             onCustomSelect={handleCustomSelect}
@@ -214,7 +221,9 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
           className
         )}
       >
-        {containerElement}
+        <FloatingRootContext.Provider value={floatingRoot}>
+          {containerElement}
+        </FloatingRootContext.Provider>
       </div>
     );
   }

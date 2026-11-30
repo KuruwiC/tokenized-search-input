@@ -10,7 +10,7 @@ export type {
   TokenizedSearchInputRef,
   TokenPatch,
 } from './editor/tokenized-search-input.types';
-export type { PopoverLayer } from './hooks/use-floating-placement';
+export type { PopoverLayer } from './hooks/floating-root';
 
 // Date Picker Components
 

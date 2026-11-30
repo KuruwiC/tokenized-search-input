@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useFloatingRoot } from '../../../hooks/floating-root';
 import { useFloatingPlacement } from '../../../hooks/use-floating-placement';
 import { useScrollActiveIntoView } from '../../../hooks/use-scroll-active-into-view';
 import { cn } from '../../../utils/cn';
@@ -53,10 +54,11 @@ export function useTokenDropdown(
   const [activeIndex, setActiveIndex] = useState(NO_ACTIVE_OPTION);
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const list = useFloatingPlacement(() => anchorRef.current);
+  const { containerRef } = useFloatingRoot();
 
   const open = (index = NO_ACTIVE_OPTION) => {
     // Rendered in the container rather than in the token, out of the editable content
-    setContainer(anchorRef.current?.closest<HTMLElement>('.tsi-container') ?? null);
+    setContainer(containerRef.current);
     setActiveIndex(index);
     setIsOpen(true);
     onOpen?.();

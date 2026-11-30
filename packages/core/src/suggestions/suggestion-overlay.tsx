@@ -1,7 +1,8 @@
 import type { VirtualElement } from '@floating-ui/dom';
 import type { Editor } from '@tiptap/core';
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { getEditorContext } from '../extensions/editor-context';
+import { useFloatingRoot } from '../hooks/floating-root';
 import { useEditorContextUpdate } from '../hooks/use-editor-context-update';
 import { useEditorSelector } from '../hooks/use-editor-selector';
 import { useFloatingPlacement } from '../hooks/use-floating-placement';
@@ -24,7 +25,6 @@ import { renderSuggestionContent } from './suggestion-content';
 
 export interface SuggestionOverlayProps {
   editor: Editor;
-  containerRef: RefObject<HTMLElement | null>;
   onFieldSelect: (field: FieldDefinition) => void;
   onValueSelect: (value: string) => void;
   onCustomSelect?: (suggestion: CustomSuggestion) => void;
@@ -69,7 +69,6 @@ function anchorReference(
  */
 export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
   editor,
-  containerRef,
   onFieldSelect,
   onValueSelect,
   onCustomSelect,
@@ -89,6 +88,7 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
   const anchorPos = useEditorSelector(editor, (state) =>
     resolveAnchorPos(state.doc, suggestionKey.getState(state)?.anchor ?? null)
   );
+  const { containerRef } = useFloatingRoot();
   const anchorPosRef = useRef(anchorPos);
   anchorPosRef.current = anchorPos;
   const placement = useFloatingPlacement(() => {

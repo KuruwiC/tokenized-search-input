@@ -8,21 +8,10 @@ import {
   size,
 } from '@floating-ui/dom';
 import { useRef, useState } from 'react';
+import { type PopoverLayer, useFloatingRoot } from './floating-root';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
-/**
- * Where the floating parts of the input (suggestion lists, pickers, token dropdowns) are drawn.
- * - `top-layer`: above the whole page, clipped by nothing but the viewport.
- * - `inline`: in the layout of the input's container, so the host's overflow clips them.
- */
-export type PopoverLayer = 'top-layer' | 'inline';
-
-export const DEFAULT_POPOVER_LAYER: PopoverLayer = 'top-layer';
-
-/**
- * Set on the container by the input's `popoverLayer` prop, and on every floating part by
- * this hook, which reads it from the container the part is rendered in.
- */
+/** Marks each floating part with its layer, for styles that differ between the two. */
 const POPOVER_LAYER_ATTRIBUTE = 'data-popover-layer';
 
 /** The room kept between a floating part and the edges it may not cross. */
@@ -34,11 +23,10 @@ const DEFAULT_OFFSET = 4;
 const supportsPopover =
   typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 
-function layerOf(floating: HTMLElement): PopoverLayer {
-  const value = floating.parentElement
-    ?.closest(`[${POPOVER_LAYER_ATTRIBUTE}]`)
-    ?.getAttribute(POPOVER_LAYER_ATTRIBUTE);
-  return value === 'inline' ? 'inline' : DEFAULT_POPOVER_LAYER;
+/** The focused element if it is inside `element`, else null. */
+function focusWithin(element: HTMLElement): HTMLElement | null {
+  const focused = element.ownerDocument.activeElement;
+  return focused instanceof HTMLElement && element.contains(focused) ? focused : null;
 }
 
 /**
@@ -97,7 +85,7 @@ export interface FloatingPlacement {
 
 /**
  * The one placement of every floating part of the input. While the floating element is
- * mounted it is put in the layer its container asks for and kept next to `getReference()`:
+ * mounted it is put in the layer of its input and kept next to `getReference()`:
  * below it, or above it when there is no room below, shifted to stay within its boundary
  * (the viewport in the top layer, the clipping ancestors inline), and told the room it has
  * through `--tsi-popover-available-width` and `--tsi-popover-available-height`. Its side is
@@ -115,12 +103,20 @@ export function useFloatingPlacement(
   const getReferenceRef = useRef(getReference);
   getReferenceRef.current = getReference;
   const updateRef = useRef<() => void>(() => {});
+  // The control in use inside the part when it leaves a layer for another one
+  const handoverRef = useRef<HTMLElement | null>(null);
+  const { layer } = useFloatingRoot();
 
   useIsomorphicLayoutEffect(() => {
     const reference = getReferenceRef.current();
     if (!element || !reference) return;
-    const layer = layerOf(element);
+    const focused = handoverRef.current ?? focusWithin(element);
+    handoverRef.current = null;
     const leave = enterLayer(element, layer);
+    // Showing a popover focuses an autofocus control in it; keep the one the user is in
+    if (focused?.isConnected && element.contains(focused) && focusWithin(element) !== focused) {
+      focused.focus({ preventScroll: true });
+    }
     const update = () => place(reference, element, layer);
     updateRef.current = update;
     const stop = autoUpdate(reference, element, update);
@@ -131,10 +127,11 @@ export function useFloatingPlacement(
     return () => {
       context?.removeEventListener('scroll', update);
       stop();
+      handoverRef.current = focusWithin(element);
       leave();
       updateRef.current = () => {};
     };
-  }, [element]);
+  }, [element, layer]);
 
   // What the caller renders can move the reference or resize the element without either
   // being observed: a caret that moves as text is typed, a list that gains options.

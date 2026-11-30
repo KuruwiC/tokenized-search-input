@@ -1,6 +1,16 @@
+import { render } from '@testing-library/react';
+import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import type { FieldDefinition, TokenizedSearchInputProps } from '../../index';
+import {
+  type FieldDefinition,
+  type PopoverLayer,
+  TokenizedSearchInput,
+  type TokenizedSearchInputProps,
+  type TokenizedSearchInputRef,
+} from '../../index';
+import { programEntry } from '../../plugins/token-focus';
+import { enterToken } from '../../tokens/enter-token';
 import {
   editLastToken,
   finishAnimations,
@@ -244,5 +254,70 @@ describe('pointer and focus with the list over the page', () => {
     await userEvent.click(document.body, { position: { x: 700, y: 500 } });
 
     await waitForFrames(() => expect(document.querySelector('.tsi-dropdown')).toBeNull());
+  });
+});
+
+/** A picker with two controls, the first marked with the native `autofocus` attribute. */
+function TwoControlPicker() {
+  return (
+    <div className="two-control-picker">
+      <input aria-label="first" ref={(element) => element?.setAttribute('autofocus', '')} />
+      <input aria-label="second" />
+    </div>
+  );
+}
+
+describe('a change of popoverLayer while a part is open', () => {
+  const dueField: FieldDefinition = { key: 'due', label: 'Due', type: 'date', operators: ['is'] };
+
+  function mountWithPicker(layer: PopoverLayer) {
+    const ref = createRef<TokenizedSearchInputRef>();
+    const view = (popoverLayer: PopoverLayer) => (
+      <TokenizedSearchInput
+        ref={ref}
+        fields={[dueField]}
+        defaultValue="due:is:2024-01-15"
+        popoverLayer={popoverLayer}
+        pickers={{ renderDate: () => <TwoControlPicker /> }}
+      />
+    );
+    const rendered = render(view(layer));
+    return { ref, rerender: (next: PopoverLayer) => rendered.rerender(view(next)) };
+  }
+
+  it('moves the open part to the new layer and keeps focus on the control in use', async () => {
+    const { ref, rerender } = mountWithPicker('inline');
+    const editor = ref.current?.getEditor();
+    if (!editor) throw new Error('editor did not render');
+    let id: string | undefined;
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'filterToken') id = String(node.attrs.id);
+    });
+    if (!id) throw new Error('no token');
+    enterToken(editor, id, programEntry());
+    const picker = await waitForFrames(() => popover('.tsi-dropdown--date'));
+    const second = picker.querySelector<HTMLInputElement>('input[aria-label="second"]');
+    if (!second) throw new Error('the picker did not render');
+    second.focus();
+    expect(picker.matches(':popover-open')).toBe(false);
+
+    rerender('top-layer');
+    await waitForFrames(() => expect(picker.matches(':popover-open')).toBe(true));
+    expect(document.activeElement).toBe(second);
+
+    rerender('inline');
+    await waitForFrames(() => expect(picker.matches(':popover-open')).toBe(false));
+    expect(document.activeElement).toBe(second);
+    expect(picker.style.position).toBe('absolute');
+  });
+});
+
+describe('the list of a token', () => {
+  it('is rendered in the container of its input', async () => {
+    const m = await mount('status:is:open', {});
+    const list = await openOperatorDropdown(m);
+
+    expect(list.parentElement).toBe(m.container);
+    expect(list.matches(':popover-open')).toBe(true);
   });
 });
