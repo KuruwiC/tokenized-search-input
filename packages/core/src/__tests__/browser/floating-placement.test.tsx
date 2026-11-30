@@ -359,3 +359,16 @@ describe('a floating part with little horizontal room', () => {
     expect(hitTestable(lastColumn)).toBe(true);
   });
 });
+
+describe('a suggestion list under an input whose box changes', () => {
+  it('follows the bottom of the input when only the box of the input grows', async () => {
+    const m = await mount('', {});
+    const list = await openSuggestions(m);
+    const gap = () => list.getBoundingClientRect().top - m.container.getBoundingClientRect().bottom;
+    const before = gap();
+
+    m.container.style.paddingBottom = '40px';
+
+    await waitForFrames(() => expect(gap()).toBeCloseTo(before, 0));
+  });
+});

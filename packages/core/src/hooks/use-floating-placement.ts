@@ -7,7 +7,7 @@ import {
   shift,
   size,
 } from '@floating-ui/dom';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { type PopoverLayer, useFloatingRoot } from './floating-root';
 import { useIsomorphicLayoutEffect } from './use-isomorphic-layout-effect';
 
@@ -123,6 +123,8 @@ export interface FloatingPlacement {
   /** The ref of the floating element. */
   ref: (element: HTMLElement | null) => void;
   element: HTMLElement | null;
+  /** Places the part again, for a change the placement does not observe. */
+  update: () => void;
 }
 
 /**
@@ -183,5 +185,6 @@ export function useFloatingPlacement(
     updateRef.current();
   });
 
-  return { ref: setElement, element };
+  const update = useCallback(() => updateRef.current(), []);
+  return { ref: setElement, element, update };
 }

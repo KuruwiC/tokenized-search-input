@@ -95,6 +95,16 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
     const container = containerRef.current;
     return container ? anchorReference(editor, container, () => anchorPosRef.current) : null;
   });
+  // The suggestion hangs from the box of the container, which can grow without the editor
+  // that the placement observes changing: padding or a border set while it is open
+  const { element: floating, update } = placement;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!floating || !container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(container, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, [floating, containerRef, update]);
   const { getValueInput, restoreFocus } = useValueInput(editor);
   useSuggestionDismissal(editor, suggestionState, containerRef, placement.element, getValueInput);
   const datePicker = useDatePickerState(editor, suggestionState, onDateChange);
