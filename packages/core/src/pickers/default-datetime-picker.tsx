@@ -99,9 +99,9 @@ export const DefaultDateTimePicker: FC<DateTimePickerRenderProps> = ({
     }
   };
 
-  // Restore focus on Enter/Escape in TimePicker
+  // Escape is not handled here: it closes the picker as it does from any other control in it
   const handleTimePickerKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === 'Escape') {
+    if (e.key === 'Enter') {
       e.preventDefault();
       restoreFocus?.();
     }

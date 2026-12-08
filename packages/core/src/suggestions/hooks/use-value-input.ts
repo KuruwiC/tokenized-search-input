@@ -20,27 +20,33 @@ export function findSuggestionValueInput(editor: Editor): HTMLInputElement | nul
 }
 
 /**
- * The value input of the token a suggestion belongs to, and a way to give it focus again,
- * for instance after a picker control took it.
+ * The value input of the token a suggestion belongs to, and ways to give it focus again, for
+ * instance after a picker control took it: `focusValueInput` at once, `restoreFocus` on the
+ * next frame.
  */
-export function useValueInput(editor: Editor): {
+export interface ValueInputControls {
   getValueInput: () => HTMLInputElement | null;
+  focusValueInput: () => void;
   restoreFocus: () => void;
-} {
+}
+
+export function useValueInput(editor: Editor): ValueInputControls {
   const getValueInput = useCallback(() => findSuggestionValueInput(editor), [editor]);
 
-  const restoreFocus = useCallback(() => {
-    requestAnimationFrame(() => {
-      const input = getValueInput();
-      if (!input) return;
-      input.focus();
-      const end = input.value.length;
-      input.setSelectionRange(end, end);
-      // Show the caret at the end, and the input itself on a narrow viewport
-      input.scrollLeft = input.scrollWidth;
-      input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
+  const focusValueInput = useCallback(() => {
+    const input = getValueInput();
+    if (!input) return;
+    input.focus();
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+    // Show the caret at the end, and the input itself on a narrow viewport
+    input.scrollLeft = input.scrollWidth;
+    input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [getValueInput]);
 
-  return { getValueInput, restoreFocus };
+  const restoreFocus = useCallback(() => {
+    requestAnimationFrame(focusValueInput);
+  }, [focusValueInput]);
+
+  return { getValueInput, focusValueInput, restoreFocus };
 }

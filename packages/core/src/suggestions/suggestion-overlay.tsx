@@ -105,8 +105,9 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
     observer.observe(container, { box: 'border-box' });
     return () => observer.disconnect();
   }, [floating, containerRef, update]);
-  const { getValueInput, restoreFocus } = useValueInput(editor);
-  useSuggestionDismissal(editor, suggestionState, containerRef, placement.element, getValueInput);
+  const valueInput = useValueInput(editor);
+  const { restoreFocus } = valueInput;
+  useSuggestionDismissal(editor, suggestionState, containerRef, placement.element, valueInput);
   const datePicker = useDatePickerState(editor, suggestionState, onDateChange);
 
   useEffect(() => {

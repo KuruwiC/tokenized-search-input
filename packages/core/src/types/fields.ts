@@ -322,6 +322,10 @@ export interface BaseDatePickerRenderProps<
 
   /**
    * Called when user wants to close the picker (e.g., clicking close button).
+   *
+   * The picker does not need to call this on Escape, which closes it unless something inside
+   * handles the key: a control that calls `preventDefault()` on its `keydown`, or a modal
+   * `<dialog>` or a non-manual popover, which Escape closes as the browser's default action.
    */
   onClose: () => void;
 

@@ -5,7 +5,11 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { getSuggestionState, openFieldSuggestion } from '../../plugins/suggestion';
+import {
+  getSuggestionState,
+  isSuggestionOpen,
+  openFieldSuggestion,
+} from '../../plugins/suggestion';
 import { customOptions, fields, renderInput } from '../helpers/suggestion-layer';
 
 afterEach(() => {
@@ -206,5 +210,27 @@ describe('dismissal of a suggestion', () => {
       expect(suggest.mock.calls.length).toBe(calls);
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe.each([
+  ['isComposing', { isComposing: true }],
+  ['keyCode 229', { keyCode: 229 }],
+] as const)('an Escape an input method takes (%s)', (_name, init) => {
+  it('leaves an open list of fields open', async () => {
+    const { editor } = await renderInput();
+    act(() => {
+      editor.commands.focus('end');
+      editor.view.dispatch(openFieldSuggestion(editor.state.tr, fields, '', 1));
+    });
+    await screen.findByRole('listbox');
+
+    let notPrevented = false;
+    act(() => {
+      notPrevented = fireEvent.keyDown(editor.view.dom, { key: 'Escape', ...init });
+    });
+
+    expect(notPrevented).toBe(true);
+    expect(isSuggestionOpen(getSuggestionState(editor.state))).toBe(true);
   });
 });

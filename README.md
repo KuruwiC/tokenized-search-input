@@ -201,6 +201,8 @@ To use one picker for every `date` or `datetime` field, pass it to the `pickers`
 | `defaultMonth` | `Date` | Initial calendar month hint |
 | `confirmedValue` | `DateTimeValue \| null` | Last committed value (before current input changes) |
 
+Escape pressed inside a picker closes it and returns focus to the token's value input, unless something inside the picker handles the key. A control that closes something of its own on Escape (a menu, a nested dialog) handles it by calling `preventDefault()` on the `keydown` event; a modal `<dialog>` or a popover other than a manual one inside the picker needs no call, since Escape closes it as the browser's default action.
+
 `DateTimeValue` is `{ date: 'yyyy-MM-dd'; time?: 'HH:mm[:ss[.S..SSSSSSSSS]]'; offset?: 'Z' | '±HH:MM' }`. `date` and `time` are the reading in the value's own `offset`, so a picker keeps the offset of `value` when it writes a changed value. The type is exported from the root entry, and `parseDateTimeValue`, `formatDateTimeValue`, `toInstant` and `fromInstant` are exported from `@kuruwic/tokenized-search-input/utils`.
 
 **DateTimePickerRenderProps** extends DatePickerRenderProps with:

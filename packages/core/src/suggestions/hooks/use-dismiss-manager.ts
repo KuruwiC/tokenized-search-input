@@ -1,14 +1,22 @@
 import { useEffect, useRef } from 'react';
 import type { SuggestionType } from '../../plugins/suggestion';
+import { isInputMethodKey } from '../../utils/input-method-key';
 import { interactionBoundary } from '../interaction-boundary';
 
 export type DismissReason = 'pointer-outside' | 'escape' | 'focus-outside';
 
 /**
- * Closes an open suggestion on a pointer press outside it, on Escape, and, for a suggestion
- * that belongs to a token, on focus moving outside it.
+ * Closes an open suggestion on a pointer press outside it, on an Escape nothing else handled,
+ * and, for a suggestion that belongs to a token, on focus moving outside it.
+ *
+ * Something inside the suggestion that closes on Escape (a nested dialog in a custom picker)
+ * keeps the suggestion open by handling the key: it calls `preventDefault()` on the event before
+ * the event reaches the document, or it is a native layer that Escape closes as the key's
+ * default action.
  *
  * @param isInside - Whether an element is inside the suggestion's interaction boundary
+ * @param escapeClosesNestedLayer - Whether an Escape pressed on an element closes a native layer
+ *   (a modal dialog, a popover) inside the suggestion as the key's default action
  * @param onDismiss - Called with what asked for it when the suggestion should close; returns
  *   true if it did
  */
@@ -16,6 +24,7 @@ export function useDismissManager(
   isOpen: boolean,
   type: SuggestionType,
   isInside: (el: Element | null) => boolean,
+  escapeClosesNestedLayer: (el: Element | null) => boolean,
   onDismiss: (reason: DismissReason) => boolean
 ): void {
   // A pointer press and the focus change it causes are one interaction: dismiss once.
@@ -37,10 +46,11 @@ export function useDismissManager(
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        safeDismiss('escape');
-      }
+      // An Escape an input method takes cancels its composition, not the suggestion
+      if (e.key !== 'Escape' || e.defaultPrevented || isInputMethodKey(e)) return;
+      if (escapeClosesNestedLayer(e.target as Element | null)) return;
+      e.preventDefault();
+      safeDismiss('escape');
     };
 
     const handleFocusIn = (e: FocusEvent) => {
@@ -58,5 +68,5 @@ export function useDismissManager(
       document.removeEventListener('keydown', handleKeyDown);
       if (watchFocus) document.removeEventListener('focusin', handleFocusIn);
     };
-  }, [isOpen, type, isInside, onDismiss]);
+  }, [isOpen, type, isInside, escapeClosesNestedLayer, onDismiss]);
 }
