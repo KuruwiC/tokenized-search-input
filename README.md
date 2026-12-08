@@ -187,6 +187,8 @@ export const dueDate: FieldDefinition = {
 };
 ```
 
+Set `renderPicker: null` to give a field no picker: its value is typed into the token, and no popup opens for it.
+
 To use one picker for every `date` or `datetime` field, pass it to the `pickers` prop instead (see [`pickers`](#pickers---date-picker-configuration)). The default pickers `DefaultDatePicker`, `DefaultDateTimePicker` and `TimePicker` are exported from the root entry.
 
 **DatePickerRenderProps:**

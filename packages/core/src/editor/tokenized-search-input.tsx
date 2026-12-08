@@ -23,7 +23,6 @@ import {
   useRunHeldHandleCalls,
   useTokenizedSearchInputRef,
 } from './hooks/use-tokenized-search-input-ref';
-import { SuggestionAria } from './suggestion-aria';
 import type {
   TokenizedSearchInputProps,
   TokenizedSearchInputRef,
@@ -183,14 +182,6 @@ export const TokenizedSearchInput = forwardRef<TokenizedSearchInputRef, Tokenize
           <div className={cn('tsi-placeholder', classNames?.placeholder)} aria-hidden="true">
             {placeholder}
           </div>
-        )}
-
-        {editor && (
-          <SuggestionAria
-            editor={editor}
-            listboxId={suggestionListId}
-            optionIdPrefix={suggestionOptionIdPrefix}
-          />
         )}
 
         {editor && (

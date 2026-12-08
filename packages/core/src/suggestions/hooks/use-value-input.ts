@@ -10,10 +10,15 @@ import { findTokenById } from '../../utils/find-token';
  * typed text rather than a token. Read from the current state: positions and elements
  * change under a suggestion that stays open.
  */
-export function findSuggestionValueInput(editor: Editor): HTMLInputElement | null {
+function findSuggestionValueInput(editor: Editor): HTMLInputElement | null {
   const anchor = suggestionKey.getState(editor.state)?.anchor ?? null;
   if (anchor === null || !('tokenId' in anchor)) return null;
-  const found = findTokenById(editor.state.doc, anchor.tokenId);
+  return findTokenValueInput(editor, anchor.tokenId);
+}
+
+/** The value input of the token `tokenId`, while its view is in the document. */
+export function findTokenValueInput(editor: Editor, tokenId: string): HTMLInputElement | null {
+  const found = findTokenById(editor.state.doc, tokenId);
   if (!found) return null;
   const dom = editor.view.nodeDOM(found.pos);
   return dom instanceof HTMLElement ? findValueInput(dom) : null;

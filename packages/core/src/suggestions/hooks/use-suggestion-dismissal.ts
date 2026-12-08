@@ -2,8 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { type RefObject, useCallback } from 'react';
 import {
   dispatchDismissSuggestion,
-  isSuggestionOpen,
-  type SuggestionState,
+  type SuggestionType,
   suggestionKey,
 } from '../../plugins/suggestion';
 import { interactionBoundary } from '../interaction-boundary';
@@ -22,18 +21,17 @@ function closesOnEscape(layer: Element): boolean {
 
 export function useSuggestionDismissal(
   editor: Editor,
-  suggestionState: SuggestionState | undefined,
+  isOpen: boolean,
+  type: SuggestionType | null,
   containerRef: RefObject<HTMLElement | null>,
   suggestion: HTMLElement | null,
   { getValueInput, focusValueInput }: Pick<ValueInputControls, 'getValueInput' | 'focusValueInput'>
 ): void {
-  const type = suggestionState?.type ?? null;
-
   const escapeClosesNestedLayer = useCallback(
     (el: Element | null): boolean => {
       const layer = el?.closest('dialog, [popover]');
-      const root = suggestion;
-      if (!layer || !root || layer === root || !root.contains(layer)) return false;
+      if (!layer || !suggestion || layer === suggestion || !suggestion.contains(layer))
+        return false;
       return closesOnEscape(layer);
     },
     [suggestion]
@@ -71,11 +69,5 @@ export function useSuggestionDismissal(
     [editor, suggestion, focusValueInput]
   );
 
-  useDismissManager(
-    isSuggestionOpen(suggestionState),
-    type,
-    isInside,
-    escapeClosesNestedLayer,
-    dismiss
-  );
+  useDismissManager(isOpen, type, isInside, escapeClosesNestedLayer, dismiss);
 }

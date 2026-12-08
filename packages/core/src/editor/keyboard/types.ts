@@ -4,7 +4,8 @@ import type { CustomSuggestion, FieldDefinition } from '../../types';
 
 export interface KeyboardContext {
   editor: Editor;
-  suggestionState: SuggestionState | null | undefined;
+  /** The suggestion the input shows, or null when it shows none. */
+  suggestion: SuggestionState | null;
 }
 
 export interface KeyboardCallbacks {

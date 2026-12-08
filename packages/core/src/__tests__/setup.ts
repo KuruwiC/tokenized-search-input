@@ -6,14 +6,13 @@ import { afterEach, beforeEach, vi } from 'vitest';
 // emitted by an unavoidable third-party dependency and cannot be fixed in our
 // test or production code. Unexpected warnings must fail the test that emits them.
 const allowedConsoleMessages: RegExp[] = [
-  // React 18 reports updates scheduled by Tiptap's asynchronous NodeViews;
-  // wrapping every internal update would couple these integration tests to
-  // Tiptap implementation details. SuggestionAria and SuggestionOverlay mirror
-  // plugin state and warn the same way when tests call editor.commands outside
-  // act. Keep matching limited to this exact act
-  // warning (React 18 includes the "Warning: " prefix; React 19 does not)
-  // and continue failing on every other React/runtime warning.
-  /^(?:Warning: )?An update to (?:Portals|ForwardRef\(TokenizedSearchInputImpl\)|SuggestionAria|SuggestionOverlay|Token|TokenValue) inside a test was not wrapped in act\(\.\.\.\)/,
+  // React 18 reports updates scheduled by Tiptap's asynchronous NodeViews; wrapping every
+  // internal update would couple these integration tests to Tiptap implementation details.
+  // SuggestionOverlay mirrors plugin state and warns the same way when tests call
+  // editor.commands outside act. Keep matching limited to this exact act warning (React 18
+  // includes the "Warning: " prefix; React 19 does not) and continue failing on every other
+  // React/runtime warning.
+  /^(?:Warning: )?An update to (?:Portals|ForwardRef\(TokenizedSearchInputImpl\)|SuggestionOverlay|Token|TokenValue) inside a test was not wrapped in act\(\.\.\.\)/,
 ];
 
 const formatConsoleCall = (args: unknown[]) => format(...args);

@@ -1,17 +1,16 @@
 import type { Editor } from '@tiptap/core';
 import { useRef } from 'react';
-import { useIsomorphicLayoutEffect } from '../hooks/use-isomorphic-layout-effect';
-import { usePluginState } from '../hooks/use-plugin-state';
-import {
-  isPickerType,
-  isSuggestionOpen,
-  isTokenSuggestionType,
-  suggestionKey,
-} from '../plugins/suggestion';
-import { findSuggestionValueInput } from '../suggestions/hooks/use-value-input';
+import { useIsomorphicLayoutEffect } from '../../hooks/use-isomorphic-layout-effect';
+import { isPickerType, isTokenSuggestionType, type SuggestionType } from '../../plugins/suggestion';
+import { findTokenValueInput } from './use-value-input';
 
-interface SuggestionAriaProps {
-  editor: Editor;
+interface SuggestionAriaOptions {
+  /** Whether the overlay shows a popup in this commit; nothing else opens the combobox. */
+  isOpen: boolean;
+  type: SuggestionType | null;
+  /** The token the suggestion belongs to, whose value input then holds the relationships. */
+  tokenId: string | null;
+  activeIndex: number;
   listboxId: string;
   optionIdPrefix: string;
 }
@@ -38,16 +37,14 @@ function write(element: HTMLElement, relations: ComboboxRelations): void {
  * The only writer of `aria-haspopup`, `aria-expanded`, `aria-controls` and
  * `aria-activedescendant` for the suggestion lists, on the element that holds focus: the
  * editor while the text is typed, the value input of the token while a value or a picker
- * is shown. That input is a combobox for as long as its suggestion is open, and the editor
- * then reads as closed. Subscribing here keeps the input's root from re-rendering with the
- * suggestion state; the other attributes go through `editorProps`.
+ * is shown. That input is a combobox for as long as its popup is shown, and the editor then
+ * reads as closed. The overlay calls this with the same answer it renders from, so the
+ * relationships are written after the popup they name is in the document.
  */
-export const SuggestionAria: React.FC<SuggestionAriaProps> = ({
-  editor,
-  listboxId,
-  optionIdPrefix,
-}) => {
-  const suggestionState = usePluginState(editor, suggestionKey);
+export function useSuggestionAria(
+  editor: Editor,
+  { isOpen, type, tokenId, activeIndex, listboxId, optionIdPrefix }: SuggestionAriaOptions
+): void {
   const ownedInput = useRef<HTMLInputElement | null>(null);
 
   const release = () => {
@@ -69,9 +66,6 @@ export const SuggestionAria: React.FC<SuggestionAriaProps> = ({
     // A destroyed editor has no view; useEditor re-renders with a fresh one.
     if (editor.isDestroyed) return;
 
-    const type = suggestionState?.type ?? null;
-    const isOpen = isSuggestionOpen(suggestionState);
-    const activeIndex = suggestionState?.activeIndex ?? -1;
     const popup = isPickerType(type) ? 'dialog' : 'listbox';
     const relations: ComboboxRelations = {
       isOpen,
@@ -81,8 +75,8 @@ export const SuggestionAria: React.FC<SuggestionAriaProps> = ({
         popup === 'listbox' && activeIndex >= 0 ? `${optionIdPrefix}-${activeIndex}` : undefined,
     };
 
-    const belongsToToken = isOpen && isTokenSuggestionType(type);
-    const input = belongsToToken ? findSuggestionValueInput(editor) : null;
+    const belongsToToken = isOpen && tokenId !== null && isTokenSuggestionType(type);
+    const input = belongsToToken ? findTokenValueInput(editor, tokenId) : null;
     if (ownedInput.current !== input) release();
 
     if (input) {
@@ -93,9 +87,7 @@ export const SuggestionAria: React.FC<SuggestionAriaProps> = ({
     } else {
       write(editor.view.dom, relations);
     }
-  }, [editor, suggestionState, listboxId, optionIdPrefix]);
+  }, [editor, isOpen, type, tokenId, activeIndex, listboxId, optionIdPrefix]);
 
   useIsomorphicLayoutEffect(() => release, []);
-
-  return null;
-};
+}

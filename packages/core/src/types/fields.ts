@@ -250,7 +250,12 @@ export interface DateFieldDefinition extends BaseFieldDefinition {
   /** Latest selectable day. Days are compared, so a time in the value does not matter. */
   maxDate?: Date | string;
   disabledDates?: (date: Date) => boolean;
-  renderPicker?: (props: DatePickerRenderProps) => ReactNode;
+  /**
+   * Replaces the default picker. `null` gives the field no picker: its value is typed, and
+   * the value input is not exposed as a combobox with a popup. A function always opens the
+   * picker popover, even when it returns nothing.
+   */
+  renderPicker?: ((props: DatePickerRenderProps) => ReactNode) | null;
   /**
    * What the picker's close button shows (default: a check icon). Text in the label names
    * the button for assistive technology; a label without text is named "Close".
@@ -266,7 +271,12 @@ export interface DateTimeFieldDefinition extends BaseFieldDefinition {
   /** Latest selectable day. Days are compared, so a time in the value does not matter. */
   maxDate?: Date | string;
   disabledDates?: (date: Date) => boolean;
-  renderPicker?: (props: DateTimePickerRenderProps) => ReactNode;
+  /**
+   * Replaces the default picker. `null` gives the field no picker: its value is typed, and
+   * the value input is not exposed as a combobox with a popup. A function always opens the
+   * picker popover, even when it returns nothing.
+   */
+  renderPicker?: ((props: DateTimePickerRenderProps) => ReactNode) | null;
   /**
    * What the picker's close button shows (default: a check icon). Text in the label names
    * the button for assistive technology; a label without text is named "Close".
@@ -323,9 +333,10 @@ export interface BaseDatePickerRenderProps<
   /**
    * Called when user wants to close the picker (e.g., clicking close button).
    *
-   * The picker does not need to call this on Escape, which closes it unless something inside
-   * handles the key: a control that calls `preventDefault()` on its `keydown`, or a modal
-   * `<dialog>` or a non-manual popover, which Escape closes as the browser's default action.
+   * The picker does not need to call this on Escape: Escape closes it unless something inside
+   * handles the key. Something handles it when it is a control that calls `preventDefault()` on
+   * its `keydown`, or a modal `<dialog>` or a non-manual popover, which Escape closes as the
+   * browser's default action.
    */
   onClose: () => void;
 

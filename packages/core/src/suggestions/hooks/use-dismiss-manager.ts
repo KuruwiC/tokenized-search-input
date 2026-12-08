@@ -9,11 +9,6 @@ export type DismissReason = 'pointer-outside' | 'escape' | 'focus-outside';
  * Closes an open suggestion on a pointer press outside it, on an Escape nothing else handled,
  * and, for a suggestion that belongs to a token, on focus moving outside it.
  *
- * Something inside the suggestion that closes on Escape (a nested dialog in a custom picker)
- * keeps the suggestion open by handling the key: it calls `preventDefault()` on the event before
- * the event reaches the document, or it is a native layer that Escape closes as the key's
- * default action.
- *
  * @param isInside - Whether an element is inside the suggestion's interaction boundary
  * @param escapeClosesNestedLayer - Whether an Escape pressed on an element closes a native layer
  *   (a modal dialog, a popover) inside the suggestion as the key's default action

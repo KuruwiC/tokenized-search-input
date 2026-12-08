@@ -2,13 +2,25 @@
  * Integration tests for the element that carries the combobox relationships while a value or
  * date suggestion is open: the token input that holds focus.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TokenizedSearchInput } from '../../editor/tokenized-search-input';
+import { openDateSuggestion, openValueSuggestion } from '../../plugins/suggestion';
 import { activeDescendant, renderInput } from '../helpers/suggestion-layer';
+import { filterTokens } from '../helpers/token-queries';
 
 afterEach(cleanup);
+
+/** Every popup and active option a combobox names is in the document. */
+function expectControlledPopupsExist(): void {
+  for (const name of ['aria-controls', 'aria-activedescendant']) {
+    for (const element of document.querySelectorAll(`[${name}]`)) {
+      const id = element.getAttribute(name) ?? '';
+      expect(document.getElementById(id), `${name}="${id}"`).not.toBeNull();
+    }
+  }
+}
 
 describe('combobox relationships of a value suggestion', () => {
   it('puts them on the token input that holds focus', async () => {
@@ -54,6 +66,26 @@ describe('combobox relationships of a value suggestion', () => {
     expect(input).not.toHaveAttribute('aria-activedescendant');
   });
 
+  it('takes them from the input when the open suggestion moves to another token', async () => {
+    const user = userEvent.setup();
+    const { ref, editor } = await renderInput({ defaultValue: 'status:is:a status:is:b' });
+
+    await user.click(screen.getAllByRole('group', { name: /Filter: status/i })[0]);
+    const input = await screen.findByLabelText('Value for status filter');
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    const second = filterTokens(ref)[1];
+
+    act(() => {
+      editor.view.dispatch(
+        openValueSuggestion(editor.state.tr, 'status', ['a', 'b'], '', second.id)
+      );
+    });
+
+    expect(input).not.toHaveAttribute('role');
+    expect(input).not.toHaveAttribute('aria-expanded');
+    expectControlledPopupsExist();
+  });
+
   it('puts the dialog relationships of a date picker on the token input', async () => {
     const user = userEvent.setup();
     render(
@@ -90,5 +122,46 @@ describe('combobox relationships of a suggestion that shows nothing', () => {
     expect(input).not.toHaveAttribute('aria-controls');
     expect(input).not.toHaveAttribute('aria-expanded', 'true');
     expect(editorRoot).not.toHaveAttribute('aria-controls');
+  });
+
+  it('does not claim an open dialog for a field that shows no picker', async () => {
+    const user = userEvent.setup();
+    render(
+      <TokenizedSearchInput
+        fields={[
+          {
+            key: 'created',
+            label: 'Created',
+            type: 'date',
+            operators: ['gt'],
+            renderPicker: null,
+          },
+        ]}
+        defaultValue="created:gt:2024-01-01"
+      />
+    );
+    const editorRoot = screen.getByRole('combobox', { name: 'Search query input' });
+
+    await user.click(await screen.findByRole('group', { name: /Filter: created/i }));
+    const input = await screen.findByLabelText('Value for created filter');
+    await waitFor(() => expect(input).toHaveFocus());
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-expanded', 'true');
+    expect(editorRoot).toHaveAttribute('aria-expanded', 'false');
+    expectControlledPopupsExist();
+  });
+
+  it('does not claim an open dialog for a picker whose field is not configured', async () => {
+    const { editor } = await renderInput();
+    const editorRoot = screen.getByRole('combobox', { name: 'Search query input' });
+
+    act(() => {
+      editor.view.dispatch(openDateSuggestion(editor.state.tr, 'missing'));
+    });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(editorRoot).toHaveAttribute('aria-expanded', 'false');
+    expectControlledPopupsExist();
   });
 });

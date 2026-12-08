@@ -192,11 +192,11 @@ function readQuote(editor: Editor, typed: TypedText, textBefore: string, caret: 
  * @returns whether the text was read into tokens; it is left as text otherwise
  */
 export function readTypedText(editor: Editor, typed: TypedText): boolean {
-  const { delimiter } = getEditorContext(editor);
+  const { delimiter, fields } = getEditorContext(editor);
   const caret = typed.from + typed.text.length;
   const textToCaret = paragraphTextBefore(editor.state.doc, typed.from) + typed.text;
   const before = (trigger: string) => textToCaret.slice(0, -trigger.length);
-  const suggestionWasOpen = isSuggestionOpen(getSuggestionState(editor.state));
+  const suggestionWasOpen = isSuggestionOpen(getSuggestionState(editor.state), fields);
 
   const last = typed.text.slice(-1);
   let read = false;

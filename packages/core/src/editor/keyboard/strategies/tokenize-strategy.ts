@@ -1,4 +1,3 @@
-import { isSuggestionOpen } from '../../../plugins/suggestion';
 import { tryAutoTokenize } from '../../auto-tokenize';
 import { canAutoTokenize } from '../guards';
 import type { KeyboardContext } from '../types';
@@ -13,7 +12,7 @@ export function handleTab(ctx: KeyboardContext): boolean {
   }
 
   // Tab should not interfere with suggestion navigation
-  if (isSuggestionOpen(ctx.suggestionState)) {
+  if (ctx.suggestion) {
     return false;
   }
 

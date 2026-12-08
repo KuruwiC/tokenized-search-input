@@ -25,6 +25,7 @@ import { useIsomorphicLayoutEffect } from '../../hooks/use-isomorphic-layout-eff
 import { DocumentRepairExtension } from '../../plugins/document-repair';
 import { SelectionInvariantExtension } from '../../plugins/selection-invariant-plugin';
 import { markContentEntered } from '../../plugins/shared/meta';
+import { dispatchCloseSuggestion, getSuggestionState } from '../../plugins/suggestion';
 import {
   getFocusedTokenId,
   getTokenFocusMeta,
@@ -121,7 +122,7 @@ export function useEditorSetup({
   // useEditor compares these with the editor's options on every render and calls
   // setOptions when they differ, so both keep their identity: the content is read
   // once, and the attributes change only with `disabled`. The combobox
-  // relationships that follow the suggestion state are written by SuggestionAria.
+  // relationships that follow the suggestion state are written by the suggestion overlay.
   const editorProps = useMemo(
     () => ({
       attributes: {
@@ -183,12 +184,13 @@ export function useEditorSetup({
   }, [editor]);
 
   // aria-disabled follows from editorProps; this toggles editability, which leaves the
-  // document as it is. A disabled editor edits no token, so the one focused is left,
-  // which commits it.
+  // document as it is. A disabled editor shows no suggestion and edits no token, so the
+  // suggestion is closed and the focused token is left, which commits it.
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.setEditable(!disabled, false);
     if (!disabled) return;
+    if (getSuggestionState(editor.state)?.type != null) dispatchCloseSuggestion(editor.view);
     scheduleDocumentChange(editor, () => {
       if (editor.isEditable) return;
       const tr = editor.state.tr;

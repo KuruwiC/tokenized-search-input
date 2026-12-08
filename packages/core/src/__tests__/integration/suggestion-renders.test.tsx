@@ -1,7 +1,8 @@
 /**
- * The suggestion overlay and the combobox attributes re-render when the suggestion state
- * changes, and not for a transaction that leaves it as it was. The overlay renders again
- * as its position settles. Renders are counted by wrapping the two components.
+ * The suggestion overlay, which also writes the combobox attributes, re-renders when the
+ * suggestion state changes, and not for a transaction that leaves it as it was. It renders
+ * once more when its element mounts, to start placing it. Renders are counted by wrapping the
+ * component.
  */
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { closeSuggestion, openFieldSuggestion } from '../../plugins/suggestion';
 import { basicFields } from '../fixtures';
 import { mountInput } from '../helpers/mount-input';
 
-const renders = vi.hoisted(() => ({ overlay: 0, aria: 0 }));
+const renders = vi.hoisted(() => ({ overlay: 0 }));
 
 vi.mock('../../suggestions/suggestion-overlay', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../suggestions/suggestion-overlay')>();
@@ -20,34 +21,22 @@ vi.mock('../../suggestions/suggestion-overlay', async (importOriginal) => {
   return { ...actual, SuggestionOverlay: CountedOverlay };
 });
 
-vi.mock('../../editor/suggestion-aria', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../editor/suggestion-aria')>();
-  const CountedAria = (props: Parameters<typeof actual.SuggestionAria>[0]) => {
-    renders.aria++;
-    return actual.SuggestionAria(props);
-  };
-  return { ...actual, SuggestionAria: CountedAria };
-});
-
 afterEach(() => {
   cleanup();
 });
 
 function resetRenders(): void {
   renders.overlay = 0;
-  renders.aria = 0;
 }
 
-/** Each component rendered at least once, for the change, and at most `max` times. */
-function expectRendersWithin(max: { overlay: number; aria: number }): void {
+/** The overlay rendered at least once, for the change, and at most `max` times. */
+function expectRendersWithin(max: number): void {
   expect(renders.overlay).toBeGreaterThanOrEqual(1);
-  expect(renders.overlay).toBeLessThanOrEqual(max.overlay);
-  expect(renders.aria).toBeGreaterThanOrEqual(1);
-  expect(renders.aria).toBeLessThanOrEqual(max.aria);
+  expect(renders.overlay).toBeLessThanOrEqual(max);
 }
 
 describe('Suggestion renders', () => {
-  it('re-renders neither for transactions that leave the suggestion state as it was', async () => {
+  it('does not re-render for transactions that leave the suggestion state as it was', async () => {
     const { editor } = await mountInput('status:is:active');
     resetRenders();
 
@@ -55,22 +44,22 @@ describe('Suggestion renders', () => {
       for (let i = 0; i < 3; i++) editor.view.dispatch(editor.state.tr.setMeta('unrelated', i));
     });
 
-    expect(renders).toEqual({ overlay: 0, aria: 0 });
+    expect(renders).toEqual({ overlay: 0 });
   });
 
-  it('re-renders each, within a bound, when the suggestion opens and when it closes', async () => {
+  it('re-renders within a bound when the suggestion opens and when it closes', async () => {
     const { editor } = await mountInput('status:is:active');
     resetRenders();
 
     act(() => {
       editor.view.dispatch(openFieldSuggestion(editor.state.tr, basicFields, '', 1));
     });
-    expectRendersWithin({ overlay: 3, aria: 1 });
+    expectRendersWithin(3);
 
     resetRenders();
     act(() => {
       editor.view.dispatch(closeSuggestion(editor.state.tr));
     });
-    expectRendersWithin({ overlay: 3, aria: 1 });
+    expectRendersWithin(3);
   });
 });

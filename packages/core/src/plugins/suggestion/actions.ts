@@ -240,18 +240,22 @@ export function navigateSuggestion(
 }
 
 /**
- * Whether the suggestion has something to show: it has a type, is not dismissed, and
- * has entries to list. The date and datetime pickers need no entries.
+ * Whether the suggestion has something to show: it has a type, is not dismissed, and has
+ * entries to list, or, for a date or datetime picker, a field of that type in `fields`
+ * that shows a picker. Everything that acts on a suggestion reads this, so nothing acts on
+ * one the user cannot see.
  */
 export function isSuggestionOpen(
-  state: SuggestionState | null | undefined
+  state: SuggestionState | null | undefined,
+  fields: readonly FieldDefinition[]
 ): state is SuggestionState {
   if (state == null || state.type === null || state.dismissed) {
     return false;
   }
 
   if (isPickerType(state.type)) {
-    return true;
+    const field = fields.find((candidate) => candidate.key === state.fieldKey);
+    return field?.type === state.type && field.renderPicker !== null;
   }
 
   if (state.type === 'custom') {

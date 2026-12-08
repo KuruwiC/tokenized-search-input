@@ -9,7 +9,6 @@ import { useFloatingPlacement } from '../hooks/use-floating-placement';
 import { usePluginState } from '../hooks/use-plugin-state';
 import type { DateTimeValue } from '../pickers/date-time-value';
 import {
-  dispatchCloseSuggestion,
   isPickerType,
   isSuggestionOpen,
   resolveAnchorPos,
@@ -19,6 +18,7 @@ import {
 import type { CustomSuggestion, FieldDefinition } from '../types';
 import { cn } from '../utils/cn';
 import { useDatePickerState } from './hooks/use-date-picker-state';
+import { useSuggestionAria } from './hooks/use-suggestion-aria';
 import { useSuggestionDismissal } from './hooks/use-suggestion-dismissal';
 import { useValueInput } from './hooks/use-value-input';
 import { renderSuggestionContent } from './suggestion-content';
@@ -27,7 +27,7 @@ export interface SuggestionOverlayProps {
   editor: Editor;
   onFieldSelect: (field: FieldDefinition) => void;
   onValueSelect: (value: string) => void;
-  onCustomSelect?: (suggestion: CustomSuggestion) => void;
+  onCustomSelect: (suggestion: CustomSuggestion) => void;
   onDateChange?: (value: DateTimeValue | null, fieldKey: string) => void;
   onDateClose?: () => void;
   onCustomLoadMore?: () => void;
@@ -84,6 +84,8 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
     getEditorContext(editor);
   const type = suggestionState?.type ?? null;
   const isPicker = isPickerType(type);
+  // The same predicate the keyboard handlers and the tokens use to decide whether a popup is shown
+  const isOpen = isSuggestionOpen(suggestionState, fields);
 
   const anchorPos = useEditorSelector(editor, (state) =>
     resolveAnchorPos(state.doc, suggestionKey.getState(state)?.anchor ?? null)
@@ -107,14 +109,8 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
   }, [floating, containerRef, update]);
   const valueInput = useValueInput(editor);
   const { restoreFocus } = valueInput;
-  useSuggestionDismissal(editor, suggestionState, containerRef, placement.element, valueInput);
+  useSuggestionDismissal(editor, isOpen, type, containerRef, placement.element, valueInput);
   const datePicker = useDatePickerState(editor, suggestionState, onDateChange);
-
-  useEffect(() => {
-    if (!editor.isEditable && !editor.isDestroyed && isSuggestionOpen(suggestionState)) {
-      dispatchCloseSuggestion(editor.view);
-    }
-  }, [editor, editor.isEditable, suggestionState]);
 
   const handleActiveChange = useCallback(
     (index: number) => {
@@ -130,15 +126,20 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
     restoreFocus();
   }, [onDateClose, restoreFocus]);
 
-  if (!editor.isEditable || !isSuggestionOpen(suggestionState)) {
-    return null;
-  }
+  const anchor = suggestionState?.anchor ?? null;
+  useSuggestionAria(editor, {
+    isOpen,
+    type,
+    tokenId: anchor !== null && 'tokenId' in anchor ? anchor.tokenId : null,
+    activeIndex: suggestionState?.activeIndex ?? -1,
+    listboxId,
+    optionIdPrefix,
+  });
+
+  if (!isOpen) return null;
 
   const { items, customItems, custom, activeIndex, query, fieldKey, dateValue, customDisplayMode } =
     suggestionState;
-  if ((type === 'custom' || type === 'fieldWithCustom') && !onCustomSelect) return null;
-  if (isPicker && !fields.some((field) => field.key === fieldKey)) return null;
-
   const content = renderSuggestionContent({
     type,
     items,
@@ -171,7 +172,6 @@ export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({
     includeTime: datePicker.includeTime,
     onIncludeTimeChange: datePicker.onIncludeTimeChange,
   });
-  if (!content) return null;
 
   return (
     <div

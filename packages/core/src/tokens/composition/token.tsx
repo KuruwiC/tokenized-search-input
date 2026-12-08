@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeViewWrapper } from '@tiptap/react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getEditorContext } from '../../extensions/editor-context';
 import { useTokenFocus } from '../../hooks/use-editor-selector';
 import {
   dismissSuggestion,
@@ -198,7 +199,8 @@ export function Token({
 
       const suggestionState = getSuggestionState(editor.state);
       // A picker stays open until the user closes it
-      if (isSuggestionOpen(suggestionState) && isPickerType(suggestionState.type)) return;
+      const { fields } = getEditorContext(editor);
+      if (isSuggestionOpen(suggestionState, fields) && isPickerType(suggestionState.type)) return;
 
       editor.commands.leaveToken(id, 'right');
     },
@@ -210,7 +212,7 @@ export function Token({
       if (e.key === 'Escape') {
         e.preventDefault();
         const suggestionState = getSuggestionState(editor.state);
-        if (isSuggestionOpen(suggestionState)) {
+        if (isSuggestionOpen(suggestionState, getEditorContext(editor).fields)) {
           const tr = editor.state.tr;
           dismissSuggestion(tr);
           editor.view.dispatch(tr);

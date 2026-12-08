@@ -1,16 +1,18 @@
 /**
  * Integration tests for what closes an open suggestion.
  */
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { TokenizedSearchInput } from '../../editor/tokenized-search-input';
 import {
   getSuggestionState,
   isSuggestionOpen,
   openFieldSuggestion,
 } from '../../plugins/suggestion';
 import { customOptions, fields, renderInput } from '../helpers/suggestion-layer';
+import { focusedTokenId } from '../helpers/token-blocks';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -231,6 +233,49 @@ describe.each([
     });
 
     expect(notPrevented).toBe(true);
-    expect(isSuggestionOpen(getSuggestionState(editor.state))).toBe(true);
+    expect(isSuggestionOpen(getSuggestionState(editor.state), fields)).toBe(true);
+  });
+});
+
+describe('a suggestion that shows nothing', () => {
+  it('lets the first Escape leave a token whose field shows no picker', async () => {
+    const user = userEvent.setup();
+    const { editor } = await renderInput({
+      fields: [
+        {
+          key: 'created',
+          label: 'Created',
+          type: 'date',
+          operators: ['gt'],
+          renderPicker: null,
+        },
+      ],
+      defaultValue: 'created:gt:2024-01-01',
+    });
+
+    await user.click(await screen.findByRole('group', { name: /Filter: created/i }));
+    const input = await screen.findByLabelText('Value for created filter');
+    await waitFor(() => expect(input).toHaveFocus());
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(focusedTokenId(editor)).toBeUndefined());
+  });
+});
+
+describe('disabling the input', () => {
+  it('closes the open list and the combobox with it', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<TokenizedSearchInput fields={fields} />);
+    const editorRoot = screen.getByRole('combobox', { name: 'Search query input' });
+    await user.click(editorRoot);
+    await user.keyboard('st');
+    await screen.findByRole('listbox');
+
+    rerender(<TokenizedSearchInput fields={fields} disabled />);
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(editorRoot).toHaveAttribute('aria-expanded', 'false');
+    expect(editorRoot).not.toHaveAttribute('aria-controls');
   });
 });

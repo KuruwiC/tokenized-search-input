@@ -187,7 +187,7 @@ describe('SuggestionPlugin', () => {
         state2.apply(markTokenValueTyped(setTokenValue(state2, 'p'), 'token-1'))
       );
 
-      expect(isSuggestionOpen(untyped)).toBe(false);
+      expect(isSuggestionOpen(untyped, [])).toBe(false);
       expect(typed).toMatchObject({
         type: 'value',
         query: 'p',
@@ -488,7 +488,7 @@ describe('SuggestionPlugin', () => {
       const suggestionState = getSuggestionState(dismissedFieldState());
 
       expect(suggestionState).toEqual({ ...initialSuggestionState, dismissed: true });
-      expect(isSuggestionOpen(suggestionState)).toBe(false);
+      expect(isSuggestionOpen(suggestionState, [])).toBe(false);
     });
 
     it('holds through a close that the user did not ask for', () => {
@@ -872,6 +872,16 @@ describe('how long a suggestion lives', () => {
 
 describe('isSuggestionOpen', () => {
   const field: FieldDefinition = { key: 'a', label: 'A', type: 'string', operators: ['is'] };
+  const date: FieldDefinition = { key: 'd', label: 'D', type: 'date', operators: ['is'] };
+  const datetime: FieldDefinition = { key: 't', label: 'T', type: 'datetime', operators: ['is'] };
+  const noPicker: FieldDefinition = {
+    key: 'n',
+    label: 'N',
+    type: 'date',
+    operators: ['is'],
+    renderPicker: null,
+  };
+  const fields = [field, date, datetime, noPicker];
   const custom: CustomSuggestion = {
     label: 'c',
     tokens: [{ key: 'a', operator: 'is', value: 'c' }],
@@ -890,9 +900,32 @@ describe('isSuggestionOpen', () => {
       stateOf({ type: 'field', items: [field], dismissed: true }),
       false,
     ],
-    ['is closed for a dismissed date picker', stateOf({ type: 'date', dismissed: true }), false],
-    ['is open for a date picker without entries', stateOf({ type: 'date' }), true],
-    ['is open for a datetime picker without entries', stateOf({ type: 'datetime' }), true],
+    [
+      'is closed for a dismissed date picker',
+      stateOf({ type: 'date', fieldKey: 'd', dismissed: true }),
+      false,
+    ],
+    ['is open for a date picker without entries', stateOf({ type: 'date', fieldKey: 'd' }), true],
+    [
+      'is open for a datetime picker without entries',
+      stateOf({ type: 'datetime', fieldKey: 't' }),
+      true,
+    ],
+    [
+      'is closed for a picker whose field is not defined',
+      stateOf({ type: 'date', fieldKey: 'x' }),
+      false,
+    ],
+    [
+      'is closed for a picker whose field is of another type',
+      stateOf({ type: 'datetime', fieldKey: 'd' }),
+      false,
+    ],
+    [
+      'is closed for a picker whose field shows no picker',
+      stateOf({ type: 'date', fieldKey: 'n' }),
+      false,
+    ],
     ['is open for field suggestions with fields', stateOf({ type: 'field', items: [field] }), true],
     ['is closed for field suggestions without fields', stateOf({ type: 'field' }), false],
     ['is open for value suggestions with values', stateOf({ type: 'value', items: ['x'] }), true],
@@ -919,6 +952,6 @@ describe('isSuggestionOpen', () => {
     ],
     ['is closed for an empty mixed list', stateOf({ type: 'fieldWithCustom' }), false],
   ])('%s', (_, state, expected) => {
-    expect(isSuggestionOpen(state)).toBe(expected);
+    expect(isSuggestionOpen(state, fields)).toBe(expected);
   });
 });

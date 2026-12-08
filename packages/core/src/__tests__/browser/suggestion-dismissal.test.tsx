@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { getEditorContext } from '../../extensions/editor-context';
 import { getSuggestionState, isSuggestionOpen } from '../../plugins/suggestion';
 import { afterLastToken, type MountedEditor, mountEditor, waitForFrames } from './harness';
 
@@ -36,7 +37,9 @@ describe('a suggestion list the user closes before a pending re-evaluation runs'
     const m = await openFieldSuggestions();
 
     moveCaretAndPress(m, key);
-    expect(isSuggestionOpen(getSuggestionState(m.editor.state))).toBe(false);
+    expect(
+      isSuggestionOpen(getSuggestionState(m.editor.state), getEditorContext(m.editor).fields)
+    ).toBe(false);
     await frames(4);
 
     expect(suggestion()).toBeNull();

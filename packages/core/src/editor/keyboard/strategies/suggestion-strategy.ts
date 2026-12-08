@@ -1,6 +1,5 @@
 import {
   dispatchDismissSuggestion,
-  isSuggestionOpen,
   navigateSuggestion,
   suggestionEntries,
 } from '../../../plugins/suggestion';
@@ -8,27 +7,27 @@ import { isTokenFocused } from '../guards';
 import type { KeyboardCallbacks, KeyboardContext } from '../types';
 
 export function handleArrowDown(ctx: KeyboardContext): boolean {
-  const { editor, suggestionState } = ctx;
+  const { editor, suggestion } = ctx;
 
-  if (!isSuggestionOpen(suggestionState)) {
+  if (!suggestion) {
     return false;
   }
 
   const tr = editor.state.tr;
-  navigateSuggestion(tr, suggestionState, 'down');
+  navigateSuggestion(tr, suggestion, 'down');
   editor.view.dispatch(tr);
   return true;
 }
 
 export function handleArrowUp(ctx: KeyboardContext): boolean {
-  const { editor, suggestionState } = ctx;
+  const { editor, suggestion } = ctx;
 
-  if (!isSuggestionOpen(suggestionState)) {
+  if (!suggestion) {
     return false;
   }
 
   const tr = editor.state.tr;
-  navigateSuggestion(tr, suggestionState, 'up');
+  navigateSuggestion(tr, suggestion, 'up');
   editor.view.dispatch(tr);
   return true;
 }
@@ -43,13 +42,13 @@ export function handleEnterOnSuggestion(
   ctx: KeyboardContext,
   callbacks: KeyboardCallbacks
 ): boolean {
-  const { editor, suggestionState } = ctx;
+  const { editor, suggestion } = ctx;
 
-  if (!isSuggestionOpen(suggestionState)) {
+  if (!suggestion) {
     return false;
   }
 
-  const entry = suggestionEntries(suggestionState)[suggestionState.activeIndex];
+  const entry = suggestionEntries(suggestion)[suggestion.activeIndex];
   if (entry?.kind === 'field') {
     callbacks.onFieldSelect(entry.field);
     return true;
@@ -70,14 +69,14 @@ export function handleEnterOnSuggestion(
  * which implements 2-stage behavior (1st closes suggestions, 2nd exits token).
  */
 export function handleEscape(ctx: KeyboardContext): boolean {
-  const { editor, suggestionState } = ctx;
+  const { editor, suggestion } = ctx;
 
   // Delegate to Token when focused (Token implements 2-stage ESC behavior)
   if (isTokenFocused(editor)) {
     return false;
   }
 
-  if (!isSuggestionOpen(suggestionState)) {
+  if (!suggestion) {
     return false;
   }
 

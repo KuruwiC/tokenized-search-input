@@ -11,14 +11,18 @@ import {
   handleTab,
   type KeyboardContext,
 } from '../editor/keyboard';
-import { getSuggestionState } from '../plugins/suggestion';
+import { getSuggestionState, isSuggestionOpen } from '../plugins/suggestion';
 import { isInputMethodKey } from '../utils/input-method-key';
 import { getEditorContext } from './editor-context';
 
 const keyboardShortcutsKey = new PluginKey('keyboardShortcuts');
 
 function keyboardContext(editor: Editor, state: EditorState): KeyboardContext {
-  return { editor, suggestionState: getSuggestionState(state) };
+  const suggestion = getSuggestionState(state);
+  return {
+    editor,
+    suggestion: isSuggestionOpen(suggestion, getEditorContext(editor).fields) ? suggestion : null,
+  };
 }
 
 /**

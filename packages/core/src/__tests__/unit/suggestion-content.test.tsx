@@ -32,6 +32,7 @@ const baseProps: SuggestionContentProps = {
   fields: [dateField],
   onFieldSelect: () => {},
   onValueSelect: () => {},
+  onCustomSelect: () => {},
   onActiveChange: () => {},
   listboxId: 'test-listbox',
   optionIdPrefix: 'test-option',
@@ -46,6 +47,16 @@ const baseProps: SuggestionContentProps = {
 };
 
 describe('renderSuggestionContent', () => {
+  it('renders no picker for a field without one instead of falling back', () => {
+    const fallback = vi.fn(() => <div>fallback</div>);
+    const field: DateFieldDefinition = { ...dateField, renderPicker: null };
+
+    expect(
+      renderSuggestionContent({ ...baseProps, fields: [field], renderDatePicker: fallback })
+    ).toBeNull();
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
   it('preserves an explicit null from a field picker instead of falling back', () => {
     const fallback = vi.fn(() => <div>fallback</div>);
 

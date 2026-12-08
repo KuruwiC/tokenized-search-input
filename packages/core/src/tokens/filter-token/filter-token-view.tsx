@@ -11,6 +11,8 @@ import {
   dispatchCloseSuggestion,
   getEditableValueText,
   getSuggestionState,
+  isAnchoredToToken,
+  isSuggestionOpen,
   navigateSuggestion,
 } from '../../plugins/suggestion';
 import { getApplicableDisplay, getDecorationValidation } from '../../plugins/token-meta-plugin';
@@ -225,13 +227,13 @@ function FilterTokenValue({
     return getEditableValueText(fieldDef, String(token?.node.attrs.value ?? ''));
   };
 
-  const isValueSuggestionOpen = () => {
-    const suggestionState = getSuggestionState(editor.state);
-    return (
-      suggestionState?.type === 'value' &&
-      !suggestionState?.dismissed &&
-      suggestionState.items.length > 0
-    );
+  const shownValueSuggestion = () => {
+    const suggestion = getSuggestionState(editor.state);
+    return isSuggestionOpen(suggestion, getEditorContext(editor).fields) &&
+      suggestion.type === 'value' &&
+      isAnchoredToToken(suggestion.anchor, tokenId)
+      ? suggestion
+      : null;
   };
 
   // Keys that act on the value suggestions or on an empty value, before the value block's own
@@ -244,20 +246,20 @@ function FilterTokenValue({
         return true;
       case 'ArrowDown':
       case 'ArrowUp': {
-        const suggestionState = getSuggestionState(editor.state);
-        if (!isValueSuggestionOpen() || !suggestionState) return false;
+        const suggestion = shownValueSuggestion();
+        if (!suggestion) return false;
         e.preventDefault();
         const tr = editor.state.tr;
-        navigateSuggestion(tr, suggestionState, e.key === 'ArrowDown' ? 'down' : 'up');
+        navigateSuggestion(tr, suggestion, e.key === 'ArrowDown' ? 'down' : 'up');
         editor.view.dispatch(tr);
         return true;
       }
       case 'Enter': {
-        const suggestionState = getSuggestionState(editor.state);
-        if (!isValueSuggestionOpen() || !suggestionState) return false;
+        const suggestion = shownValueSuggestion();
+        if (!suggestion) return false;
         e.preventDefault();
         // Leaving the token sets the chosen value and commits it in one transaction.
-        const selectedItem = (suggestionState.items as EnumValue[])[suggestionState.activeIndex];
+        const selectedItem = (suggestion.items as EnumValue[])[suggestion.activeIndex];
         exitToken(selectedItem ? getEnumValue(selectedItem) : undefined);
         return true;
       }

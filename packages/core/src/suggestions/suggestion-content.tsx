@@ -39,7 +39,7 @@ export interface SuggestionContentProps {
   classNames?: ClassNames;
   onFieldSelect: (field: FieldDefinition) => void;
   onValueSelect: (value: string) => void;
-  onCustomSelect?: (suggestion: CustomSuggestion) => void;
+  onCustomSelect: (suggestion: CustomSuggestion) => void;
   onActiveChange: (index: number) => void;
   customHasMore?: boolean;
   customIsLoadingMore?: boolean;
@@ -101,7 +101,6 @@ export function renderSuggestionContent({
     case 'value':
     case 'custom':
     case 'fieldWithCustom': {
-      if ((type === 'custom' || type === 'fieldWithCustom') && !onCustomSelect) return null;
       const entries = suggestionEntries({ type, items, customItems, customDisplayMode });
       const getGroup = groupOf(entries, type, customDisplayMode, classNames);
       const hasCustom = entries.some((entry) => entry.kind === 'custom');
@@ -117,7 +116,7 @@ export function renderSuggestionContent({
               case 'value':
                 return onValueSelect(getEnumValue(entry.value));
               case 'custom':
-                return onCustomSelect?.(entry.suggestion);
+                return onCustomSelect(entry.suggestion);
             }
           }}
           getKey={(entry) => entry.key}
@@ -163,7 +162,7 @@ export function renderSuggestionContent({
     }
     case 'date': {
       const field = fields.find((f) => f.key === fieldKey) as DateFieldDefinition | undefined;
-      if (!field) return null;
+      if (!field || field.renderPicker === null) return null;
       const props: DatePickerRenderProps = {
         value: shown,
         onChange: onDateChange,
@@ -183,7 +182,7 @@ export function renderSuggestionContent({
     }
     case 'datetime': {
       const field = fields.find((f) => f.key === fieldKey) as DateTimeFieldDefinition | undefined;
-      if (!field) return null;
+      if (!field || field.renderPicker === null) return null;
       const props: DateTimePickerRenderProps = {
         value: shown,
         onChange: onDateChange,

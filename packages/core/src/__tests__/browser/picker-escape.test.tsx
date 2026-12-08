@@ -101,7 +101,7 @@ async function openPicker(value: string): Promise<HTMLInputElement> {
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-/** Checks `state` once it holds and again a few frames later, so a change one frame later fails it. */
+/** Checks `state` once it holds and again a few frames later, so a state that changes a frame later fails. */
 async function expectSettled(state: () => void): Promise<void> {
   await waitForFrames(state);
   for (let i = 0; i < 5; i++) await frame();
